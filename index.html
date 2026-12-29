@@ -203,7 +203,7 @@
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione o CSV da estação</div>
     <p class="picker-desc">
-      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao atualizar a página, os últimos dados ficam salvos em cache (sem auto-sync de arquivo local); no Android, se o arquivo aparecer bloqueado no Drive, baixe ou abra pela pasta local.
+      O navegador tenta lembrar o arquivo selecionado e atualizar os dados automaticamente a cada 1 minuto. Em celulares compatíveis, basta autorizar a leitura uma vez ou retomá-la quando solicitado. Alguns navegadores, como o Safari do iPhone, não permitem reabrir automaticamente arquivos locais.
     </p>
     <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
     <input type="file" id="csv-input" accept="*/*" multiple>
@@ -462,8 +462,8 @@ function setMobileCacheMode(fileName, savedAt) {
   currentHandle = null;
   document.getElementById('timer-pill').style.display = 'none';
   document.getElementById('btn-refresh').style.display = 'none';
-  setStatus('online', `Cache celular (${savedAt}) — sem auto-sync`);
-  document.getElementById('active-file-label').textContent = `${fileName} • snapshot local`;
+  setStatus('offline', `Último cache: ${savedAt} — arquivo não sincronizado`);
+  document.getElementById('active-file-label').textContent = `${fileName} • cópia em cache`;
 }
 
 async function readFromHandle(handle) {
@@ -503,13 +503,14 @@ function startPolling(handle) {
 
 async function openFilePicker() {
   showError('');
-  if (!isMobileDevice() && window.showOpenFilePicker) {
+  if (window.showOpenFilePicker) {
     try {
       const [handle] = await window.showOpenFilePicker({
         types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
         multiple: false
       });
       await saveHandle(handle);
+      currentHandle = handle;
       startPolling(handle);
       return;
     } catch (e) {
@@ -532,9 +533,23 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
 });
 
 document.getElementById('btn-resume').addEventListener('click', async () => {
-  if (!currentHandle) return;
-  const perm = await currentHandle.requestPermission({ mode: 'read' });
-  if (perm === 'granted') startPolling(currentHandle);
+  if (!currentHandle) currentHandle = await loadHandle();
+  if (!currentHandle) {
+    showError('O navegador não conseguiu recuperar a referência do arquivo. Selecione o CSV novamente.');
+    return;
+  }
+  try {
+    const perm = await currentHandle.requestPermission({ mode: 'read' });
+    if (perm === 'granted') {
+      showError('');
+      document.getElementById('perm-notice').style.display = 'none';
+      startPolling(currentHandle);
+    } else {
+      showError('A permissão de leitura não foi concedida.');
+    }
+  } catch (err) {
+    showError('Não foi possível retomar a leitura: ' + err.message);
+  }
 });
 
 document.getElementById('csv-input').addEventListener('change', async e => {
@@ -551,8 +566,12 @@ document.getElementById('csv-input').addEventListener('change', async e => {
     showError('');
     const savedAt = saveCache(f.name, text);
     render(data, f.name, `Salvo no navegador às ${savedAt}`);
-    if (isMobileDevice()) {
+    if (!window.showOpenFilePicker) {
       setMobileCacheMode(f.name, savedAt);
+    } else {
+      document.getElementById('timer-pill').style.display = 'none';
+      document.getElementById('btn-refresh').style.display = 'none';
+      setStatus('online', `Arquivo carregado às ${savedAt} — selecione novamente para sincronizar`);
     }
   } catch (err) {
     showError('Não foi possível ler o arquivo no celular: ' + err.message);
@@ -567,26 +586,27 @@ document.addEventListener('visibilitychange', () => {
   } else {
     const cached = loadCache();
     if (cached && cached.csv) {
-      setStatus('online', `Cache celular (${cached.savedAt}) — sem auto-sync`);
+      setStatus('offline', `Último cache: ${cached.savedAt} — sem sincronização do arquivo`);
     }
   }
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
+  // Mostra imediatamente o último conteúdo salvo, enquanto tenta recuperar
+  // o arquivo original para buscar os dados mais recentes.
   const cached = loadCache();
   if (cached && cached.csv) {
     const data = parseCSV(cached.csv);
     if (data.length) {
-      render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
-      if (isMobileDevice()) {
-        setMobileCacheMode(cached.fileName, cached.savedAt);
-        return;
+      render(data, cached.fileName, `Último cache: ${cached.savedAt} — verificando arquivo...`);
+      if (!window.showOpenFilePicker) {
+        if (isMobileDevice()) setMobileCacheMode(cached.fileName, cached.savedAt);
       }
     }
   }
 
-  if (isMobileDevice()) return;
-
+  // Tenta recuperar o arquivo memorizado em computadores e celulares
+  // que implementam a File System Access API.
   const handle = await loadHandle();
   if (!handle) return;
   currentHandle = handle;
@@ -597,8 +617,11 @@ window.addEventListener('DOMContentLoaded', async () => {
     } else {
       document.getElementById('remembered-name').textContent = handle.name;
       document.getElementById('perm-notice').style.display = 'block';
+      setStatus('offline', 'Aguardando autorização para reler o arquivo');
     }
-  } catch (_) {}
+  } catch (err) {
+    setStatus('offline', 'Não foi possível recuperar a permissão do arquivo');
+  }
 });
 </script>
 </body>
