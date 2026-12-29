@@ -39,7 +39,7 @@
     position: sticky;
     top: 0;
     z-index: 100;
-    background: rgba(11, 15, 23, 0.85);
+    background: rgba(11, 15, 23, 0.88);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
@@ -68,7 +68,7 @@
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
   header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
-  header .subtitle { font-size: 11px; color: var(--muted); }
+  header .subtitle { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
 
   .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -83,10 +83,11 @@
   .icon-btn {
     background: var(--surface); color: var(--text);
     border: 1px solid var(--border); border-radius: 10px;
-    padding: 6px 10px; font-size: 12px; font-weight: 500;
+    padding: 7px 12px; font-size: 12px; font-weight: 600;
     cursor: pointer; transition: background 0.15s;
   }
   .icon-btn:hover { background: var(--surface-hover); }
+  .icon-btn.primary { background: var(--accent); color: #0b0f17; border-color: transparent; }
 
   main {
     max-width: 1120px; margin: 0 auto; padding: 16px;
@@ -98,36 +99,34 @@
     border-radius: var(--radius); overflow: hidden;
   }
 
-  .config-card { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-  .config-title { font-size: 13px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
-  .config-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
-
-  .grid-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
-
-  .url-input {
-    flex: 1; min-width: 180px;
-    background: var(--bg); border: 1px solid var(--border);
-    color: var(--text); padding: 12px 14px; border-radius: 10px;
-    font-size: 14px; outline: none;
+  .picker-card {
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
   }
-  .url-input:focus { border-color: var(--accent); }
 
-  .btn-primary {
+  .picker-title { font-size: 16px; font-weight: 700; color: var(--text); }
+  .picker-desc { font-size: 13px; color: var(--muted); max-width: 540px; line-height: 1.5; }
+
+  .btn-open {
     background: var(--accent); color: #0b0f17; border: none;
-    padding: 12px 20px; border-radius: 10px; font-size: 14px;
-    font-weight: 700; cursor: pointer;
+    padding: 14px 24px; border-radius: 12px; font-size: 15px;
+    font-weight: 700; cursor: pointer; display: inline-flex;
+    align-items: center; gap: 8px;
   }
+  .btn-open:active { transform: scale(0.98); }
 
-  .divider { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); text-transform: uppercase; }
-  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-
-  .file-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 10px 16px; border-radius: 10px; cursor: pointer;
-    font-size: 13px; color: var(--muted); border: 1px dashed var(--border);
-  }
   input[type=file] { display: none; }
+
+  .notice {
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd; padding: 10px 14px; border-radius: 10px;
+    font-size: 12px; display: none; text-align: center;
+  }
 
   .error-banner {
     background: rgba(255, 107, 107, 0.12);
@@ -167,7 +166,6 @@
     .chart-wrap { height: 320px; }
   }
   @media (max-width: 680px) {
-    .grid-inputs { grid-template-columns: 1fr; }
     .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .kpi-value { font-size: 26px; }
     .chart-wrap { height: 245px; }
@@ -182,7 +180,7 @@
       <span class="brand-badge offline" id="status-dot"></span>
       <div>
         <h1>SIMUC</h1>
-        <div class="subtitle" id="active-file-label">Aguardando fonte...</div>
+        <div class="subtitle" id="active-file-label">Nenhum arquivo carregado</div>
       </div>
     </div>
 
@@ -191,36 +189,24 @@
         <span>⟳</span> <span id="countdown">60s</span>
       </div>
       <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
-      <button class="icon-btn" id="btn-config">⚙ Fonte</button>
+      <button class="icon-btn primary" id="btn-change">📂 Abrir / Trocar Arquivo</button>
     </div>
   </div>
 </header>
 
 <main>
-  <div class="card config-card" id="config-panel">
-    <div class="config-title">Configuração Salva (Sem Alterar o Apps Script)</div>
-    <p class="config-desc">
-      Como seu Apps Script expõe apenas <code>doPost</code>, informe a estação (ex.: <code>unidade00</code>) e, se quiser leitura automática por link direto, o ID/URL do CSV atual no Drive. Tudo fica salvo no navegador para PC e celular.
+  <div class="notice" id="perm-notice">
+    O navegador lembrou o seu último arquivo (<strong id="remembered-name"></strong>). Clique em <strong>Retomar Leitura</strong> para continuar atualizando a cada 1 minuto.
+    <button class="icon-btn primary" id="btn-resume" style="margin-left:10px;">Retomar Leitura</button>
+  </div>
+
+  <div class="card picker-card" id="picker-panel">
+    <div class="picker-title">Selecione o CSV da estação</div>
+    <p class="picker-desc">
+      O caminho e os dados ficam <strong>salvos automaticamente</strong> neste navegador. Ao atualizar a página no computador ou no celular, você não precisará abrir o arquivo novamente — só se quiser trocar por outro.
     </p>
-
-    <div class="grid-inputs">
-      <input type="text" id="station-input" class="url-input" value="unidade00" placeholder="Estação (ex: unidade00)">
-      <input type="text" id="folder-input" class="url-input" value="15Okgst-HVG1uGNGhiITM-HI1wM-ilnHL" placeholder="ID da pasta no Drive">
-    </div>
-
-    <div class="input-row">
-      <input type="text" id="gas-id-input" class="url-input" value="AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA" placeholder="ID/URL do Apps Script (referência)">
-      <input type="text" id="csv-link-input" class="url-input" placeholder="Opcional: Link ou ID do CSV (exportação direta)">
-    </div>
-
-    <div class="input-row">
-      <button class="btn-primary" id="btn-connect">Salvar e Monitorar</button>
-    </div>
-
-    <div class="divider">ou abrir CSV do dia</div>
-    <label class="file-btn" for="csv-input">📂 Selecionar CSV (sempre pega o mais recente pela data no nome)</label>
+    <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
     <input type="file" id="csv-input" accept=".csv,text/csv,*/*" multiple>
-
     <div class="error-banner" id="error-banner"></div>
   </div>
 
@@ -261,43 +247,78 @@
   </div>
 
   <footer>
-    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando dados</span>
+    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando arquivo</span>
   </footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const STORAGE_KEY = 'simuc_dopost_cfg_v1';
+const DB_NAME = 'simuc_file_memory';
+const STORE_NAME = 'handles';
+const HANDLE_KEY = 'last_csv_handle';
+const CACHE_KEY = 'simuc_last_csv_cache_v1';
 const REFRESH_SECONDS = 60;
 
 let chartTU = null, chartP = null;
+let currentHandle = null;
 let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
-let currentCfg = null;
 
-function todayISO(offsetDays = 0) {
-  const d = new Date(Date.now() + offsetDays * 86400000);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+/* --- IndexedDB para lembrar o FileSystemFileHandle (PC) --- */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
 }
 
-function normalizeCsvUrl(input) {
-  const raw = (input || '').trim();
-  if (!raw) return '';
-  if (raw.includes('export?format=csv') || raw.includes('uc?export=download')) return raw;
-  const m = raw.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
-  if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
-  if (/^[a-zA-Z0-9_-]{20,}$/.test(raw)) return `https://drive.google.com/uc?export=download&id=${raw}`;
-  return raw;
+async function saveHandle(handle) {
+  try {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(handle, HANDLE_KEY);
+  } catch (_) {}
+}
+
+async function loadHandle() {
+  try {
+    const db = await openDB();
+    return await new Promise(resolve => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(HANDLE_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
+/* --- Cache de dados (funciona no celular e no PC ao dar F5) --- */
+function saveCache(fileName, rawCsvText) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      fileName,
+      csv: rawCsvText,
+      savedAt: new Date().toLocaleTimeString('pt-BR')
+    }));
+  } catch (_) {}
+}
+
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function setStatus(state, text) {
   const dot = document.getElementById('status-dot');
-  dot.className = 'brand-badge';
-  if (state === 'offline') dot.classList.add('offline');
-  if (state === 'loading') dot.classList.add('loading');
+  dot.className = 'brand-badge' + (state === 'offline' ? ' offline' : state === 'loading' ? ' loading' : '');
   if (text) document.getElementById('last-sync').textContent = text;
 }
 
@@ -334,14 +355,14 @@ function parseCSV(text) {
     const RH = parseFloat(c[col.umid]);
     const P = col.rain !== -1 ? (parseFloat(c[col.rain]) || 0) : 0;
     if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
-    rows.push({ ts, T, RH, P, timeStr: c[col.time], dateStr: datePart });
+    rows.push({ ts, T, RH, P, timeStr: c[col.time] });
   }
   return rows.sort((a, b) => a.ts - b.ts);
 }
 
-function processHourlyData(rawData) {
+function processHourly(raw) {
   const map = new Map();
-  rawData.forEach(d => {
+  raw.forEach(d => {
     const dt = new Date(d.ts);
     const key = `${dt.getFullYear()}-${dt.getMonth()+1}-${dt.getDate()}-${dt.getHours()}`;
     if (!map.has(key)) {
@@ -359,17 +380,16 @@ function processHourlyData(rawData) {
   }));
 }
 
-function calcDewPoint(T, RH) {
+function dewPoint(T, RH) {
   const a = 17.625, b = 243.04;
   const g = Math.log(Math.max(RH, 1) / 100) + (a * T) / (b + T);
   return (b * g) / (a - g);
 }
 
-function render(data, label) {
+function render(data, fileName, note) {
   if (!data.length) return;
   const latest = data[data.length - 1];
-  const hourly = processHourlyData(data);
-  const totalRain = data.reduce((s, d) => s + d.P, 0);
+  const hourly = processHourly(data);
   const temps = data.map(d => d.T);
   const umids = data.map(d => d.RH);
 
@@ -377,17 +397,11 @@ function render(data, label) {
   document.getElementById('sub-temp').textContent = `Mín ${Math.min(...temps).toFixed(1)}° / Máx ${Math.max(...temps).toFixed(1)}°`;
   document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
   document.getElementById('sub-umid').textContent = `Mín ${Math.min(...umids).toFixed(0)}% / Máx ${Math.max(...umids).toFixed(0)}%`;
-  document.getElementById('v-dew').textContent = calcDewPoint(latest.T, latest.RH).toFixed(1);
-  document.getElementById('v-precip').textContent = totalRain.toFixed(2);
+  document.getElementById('v-dew').textContent = dewPoint(latest.T, latest.RH).toFixed(1);
+  document.getElementById('v-precip').textContent = data.reduce((s, d) => s + d.P, 0).toFixed(2);
   document.getElementById('sub-last-time').textContent = `Última leitura: ${latest.timeStr.slice(0,5)}`;
-  document.getElementById('active-file-label').textContent = label;
+  document.getElementById('active-file-label').textContent = fileName;
 
-  updateCharts(hourly);
-  document.getElementById('dashboard').style.display = 'flex';
-  setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
-}
-
-function updateCharts(hourly) {
   const labels = hourly.map(h => h.label);
   if (chartTU) chartTU.destroy();
   chartTU = new Chart(document.getElementById('chart-tu'), {
@@ -404,8 +418,8 @@ function updateCharts(hourly) {
       plugins: { legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } } },
       scales: {
         x: { ticks: { color: '#8b9bb4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
-        y: { position: 'left', title: { display: true, text: '°C', color: '#ff6b6b' }, ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) }, grid: { color: 'rgba(255,255,255,0.05)' } },
-        y2: { position: 'right', title: { display: true, text: '%', color: '#4dabf7' }, ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) }, grid: { drawOnChartArea: false } }
+        y: { position: 'left', ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y2: { position: 'right', ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) }, grid: { drawOnChartArea: false } }
       }
     }
   });
@@ -418,107 +432,121 @@ function updateCharts(hourly) {
       responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: {
         x: { ticks: { color: '#8b9bb4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
-        y: { beginAtZero: true, title: { display: true, text: 'mm', color: '#4dabf7' }, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+        y: { beginAtZero: true, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
       }
     }
   });
+
+  document.getElementById('picker-panel').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'flex';
+  setStatus('online', note || `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
 }
 
-async function tryFetchAuto(cfg) {
-  const expectedToday = `${cfg.station}_${todayISO(0)}.csv`;
-  const expectedYesterday = `${cfg.station}_${todayISO(-1)}.csv`;
-  const directUrl = normalizeCsvUrl(cfg.csvLink);
-
-  if (!directUrl) {
-    setStatus('offline', 'Aguardando CSV');
-    showError(`Sem alteração no Apps Script (apenas doPost), o navegador não lista a pasta ${cfg.folderId}. Selecione o arquivo mais recente (${expectedToday} ou ${expectedYesterday}) abaixo, ou informe um link direto de CSV.`);
-    document.getElementById('config-panel').style.display = 'flex';
-    return;
-  }
-
-  setStatus('loading', `Verificando ${expectedToday}...`);
-  showError('');
-
-  try {
-    const sep = directUrl.includes('?') ? '&' : '?';
-    const res = await fetch(`${directUrl}${sep}_t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = parseCSV(await res.text());
-    if (!data.length) throw new Error('CSV inválido ou vazio.');
-
-    const fileDate = data[data.length - 1].dateStr;
-    const tag = fileDate === todayISO(0) ? `${expectedToday} (hoje)` : `${cfg.station}_${fileDate}.csv`;
-    render(data, tag);
-    document.getElementById('config-panel').style.display = 'none';
-    document.getElementById('timer-pill').style.display = 'flex';
-    document.getElementById('btn-refresh').style.display = 'inline-block';
-  } catch (err) {
-    setStatus('offline', 'Falha no fetch direto');
-    showError(`Não foi possível ler o CSV automaticamente (${err.message}). Como o Apps Script não tem doGet, use o seletor abaixo para abrir ${expectedToday}.`);
-    document.getElementById('config-panel').style.display = 'flex';
-  }
+async function readFromHandle(handle) {
+  setStatus('loading', `Lendo ${handle.name}...`);
+  const file = await handle.getFile();
+  const text = await file.text();
+  const data = parseCSV(text);
+  if (!data.length) throw new Error('CSV inválido ou vazio.');
+  saveCache(file.name, text);
+  render(data, file.name, `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`);
+  document.getElementById('perm-notice').style.display = 'none';
+  document.getElementById('timer-pill').style.display = 'flex';
+  document.getElementById('btn-refresh').style.display = 'inline-block';
 }
 
-function startLoop(cfg) {
+function startPolling(handle) {
   clearInterval(refreshTimer);
   clearInterval(countdownTimer);
-  currentCfg = cfg;
+  currentHandle = handle;
   secondsLeft = REFRESH_SECONDS;
   document.getElementById('countdown').textContent = `${secondsLeft}s`;
 
-  tryFetchAuto(cfg);
+  readFromHandle(handle).catch(err => {
+    setStatus('offline', 'Erro ao reler arquivo');
+    showError(err.message);
+  });
 
   countdownTimer = setInterval(() => {
     secondsLeft = secondsLeft <= 1 ? REFRESH_SECONDS : secondsLeft - 1;
     document.getElementById('countdown').textContent = `${secondsLeft}s`;
   }, 1000);
 
-  refreshTimer = setInterval(() => tryFetchAuto(currentCfg), REFRESH_SECONDS * 1000);
+  refreshTimer = setInterval(() => {
+    readFromHandle(currentHandle).catch(() => {});
+  }, REFRESH_SECONDS * 1000);
 }
 
-document.getElementById('btn-connect').addEventListener('click', () => {
-  const cfg = {
-    station: (document.getElementById('station-input').value.trim() || 'unidade00'),
-    folderId: document.getElementById('folder-input').value.trim(),
-    gasId: document.getElementById('gas-id-input').value.trim(),
-    csvLink: document.getElementById('csv-link-input').value.trim()
-  };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
-  startLoop(cfg);
-});
+async function openFilePicker() {
+  showError('');
+  // Computador (Chrome/Edge): usa File System Access API para lembrar o caminho real
+  if (window.showOpenFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'] } }],
+        multiple: false
+      });
+      await saveHandle(handle);
+      startPolling(handle);
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  // Celular / fallback: abre seletor padrão
+  document.getElementById('csv-input').click();
+}
+
+document.getElementById('btn-open-main').addEventListener('click', openFilePicker);
+document.getElementById('btn-change').addEventListener('click', openFilePicker);
 
 document.getElementById('btn-refresh').addEventListener('click', () => {
-  if (currentCfg) { secondsLeft = REFRESH_SECONDS; tryFetchAuto(currentCfg); }
+  if (currentHandle) {
+    secondsLeft = REFRESH_SECONDS;
+    readFromHandle(currentHandle).catch(() => {});
+  }
 });
 
-document.getElementById('btn-config').addEventListener('click', () => {
-  const p = document.getElementById('config-panel');
-  p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+document.getElementById('btn-resume').addEventListener('click', async () => {
+  if (!currentHandle) return;
+  const perm = await currentHandle.requestPermission({ mode: 'read' });
+  if (perm === 'granted') startPolling(currentHandle);
 });
 
 document.getElementById('csv-input').addEventListener('change', async e => {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
-  // Sempre ordena pelo nome (YYYY-MM-DD) e pega o mais recente
   files.sort((a, b) => b.name.localeCompare(a.name));
-  const latestFile = files[0];
-  const data = parseCSV(await latestFile.text());
-  if (!data.length) return showError('CSV inválido.');
-  showError('');
-  document.getElementById('config-panel').style.display = 'none';
-  render(data, `${latestFile.name} (local)`);
+  const f = files[0];
+  const text = await f.text();
+  const data = parseCSV(text);
+  if (!data.length) return showError('CSV inválido ou colunas incompatíveis.');
+  saveCache(f.name, text);
+  render(data, f.name, `Salvo no navegador às ${new Date().toLocaleTimeString('pt-BR')}`);
 });
 
-window.addEventListener('DOMContentLoaded', () => {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return;
+window.addEventListener('DOMContentLoaded', async () => {
+  // 1) Restaura imediatamente o último arquivo salvo em cache (PC e celular)
+  const cached = loadCache();
+  if (cached && cached.csv) {
+    const data = parseCSV(cached.csv);
+    if (data.length) {
+      render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
+    }
+  }
+
+  // 2) No computador, verifica se existe um handle salvo no IndexedDB
+  const handle = await loadHandle();
+  if (!handle) return;
+  currentHandle = handle;
   try {
-    const cfg = JSON.parse(raw);
-    document.getElementById('station-input').value = cfg.station || 'unidade00';
-    document.getElementById('folder-input').value = cfg.folderId || '15Okgst-HVG1uGNGhiITM-HI1wM-ilnHL';
-    document.getElementById('gas-id-input').value = cfg.gasId || 'AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA';
-    document.getElementById('csv-link-input').value = cfg.csvLink || '';
-    startLoop(cfg);
+    const perm = await handle.queryPermission({ mode: 'read' });
+    if (perm === 'granted') {
+      startPolling(handle);
+    } else {
+      document.getElementById('remembered-name').textContent = handle.name;
+      document.getElementById('perm-notice').style.display = 'block';
+    }
   } catch (_) {}
 });
 </script>
