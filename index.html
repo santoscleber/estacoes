@@ -203,7 +203,8 @@
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione o CSV da estação</div>
     <p class="picker-desc">
-      O navegador tenta lembrar o arquivo selecionado e atualizar os dados automaticamente a cada 1 minuto. Em celulares compatíveis, basta autorizar a leitura uma vez ou retomá-la quando solicitado. Alguns navegadores, como o Safari do iPhone, não permitem reabrir automaticamente arquivos locais.
+      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto.
+      No celular, os dados ficam salvos no navegador: ao atualizar a página (F5 / puxar para atualizar) os últimos dados reaparecem automaticamente, sem precisar abrir o arquivo de novo.
     </p>
     <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
     <input type="file" id="csv-input" accept="*/*" multiple>
@@ -265,7 +266,8 @@ let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
 
 function isMobileDevice() {
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+         (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 }
 
 /* --- IndexedDB para lembrar o FileSystemFileHandle (PC) --- */
@@ -309,7 +311,9 @@ function saveCache(fileName, rawCsvText) {
       csv: rawCsvText,
       savedAt
     }));
-  } catch (_) {}
+  } catch (e) {
+    console.warn('Não foi possível salvar no localStorage:', e);
+  }
   return savedAt;
 }
 
@@ -330,7 +334,7 @@ function setStatus(state, text) {
 
 function showError(msg) {
   const el = document.getElementById('error-banner');
-  el.textContent = msg;
+  el.textContent = msg || '';
   el.style.display = msg ? 'block' : 'none';
 }
 
@@ -462,8 +466,8 @@ function setMobileCacheMode(fileName, savedAt) {
   currentHandle = null;
   document.getElementById('timer-pill').style.display = 'none';
   document.getElementById('btn-refresh').style.display = 'none';
-  setStatus('offline', `Último cache: ${savedAt} — arquivo não sincronizado`);
-  document.getElementById('active-file-label').textContent = `${fileName} • cópia em cache`;
+  setStatus('online', `Cache celular (${savedAt}) — sem auto-sync`);
+  document.getElementById('active-file-label').textContent = `${fileName} • snapshot local`;
 }
 
 async function readFromHandle(handle) {
@@ -503,14 +507,13 @@ function startPolling(handle) {
 
 async function openFilePicker() {
   showError('');
-  if (window.showOpenFilePicker) {
+  if (!isMobileDevice() && window.showOpenFilePicker) {
     try {
       const [handle] = await window.showOpenFilePicker({
         types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
         multiple: false
       });
       await saveHandle(handle);
-      currentHandle = handle;
       startPolling(handle);
       return;
     } catch (e) {
@@ -533,23 +536,9 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
 });
 
 document.getElementById('btn-resume').addEventListener('click', async () => {
-  if (!currentHandle) currentHandle = await loadHandle();
-  if (!currentHandle) {
-    showError('O navegador não conseguiu recuperar a referência do arquivo. Selecione o CSV novamente.');
-    return;
-  }
-  try {
-    const perm = await currentHandle.requestPermission({ mode: 'read' });
-    if (perm === 'granted') {
-      showError('');
-      document.getElementById('perm-notice').style.display = 'none';
-      startPolling(currentHandle);
-    } else {
-      showError('A permissão de leitura não foi concedida.');
-    }
-  } catch (err) {
-    showError('Não foi possível retomar a leitura: ' + err.message);
-  }
+  if (!currentHandle) return;
+  const perm = await currentHandle.requestPermission({ mode: 'read' });
+  if (perm === 'granted') startPolling(currentHandle);
 });
 
 document.getElementById('csv-input').addEventListener('change', async e => {
@@ -566,12 +555,8 @@ document.getElementById('csv-input').addEventListener('change', async e => {
     showError('');
     const savedAt = saveCache(f.name, text);
     render(data, f.name, `Salvo no navegador às ${savedAt}`);
-    if (!window.showOpenFilePicker) {
+    if (isMobileDevice()) {
       setMobileCacheMode(f.name, savedAt);
-    } else {
-      document.getElementById('timer-pill').style.display = 'none';
-      document.getElementById('btn-refresh').style.display = 'none';
-      setStatus('online', `Arquivo carregado às ${savedAt} — selecione novamente para sincronizar`);
     }
   } catch (err) {
     showError('Não foi possível ler o arquivo no celular: ' + err.message);
@@ -583,30 +568,26 @@ document.addEventListener('visibilitychange', () => {
   if (currentHandle) {
     secondsLeft = REFRESH_SECONDS;
     readFromHandle(currentHandle).catch(() => {});
-  } else {
-    const cached = loadCache();
-    if (cached && cached.csv) {
-      setStatus('offline', `Último cache: ${cached.savedAt} — sem sincronização do arquivo`);
-    }
   }
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
-  // Mostra imediatamente o último conteúdo salvo, enquanto tenta recuperar
-  // o arquivo original para buscar os dados mais recentes.
+  // 1) Sempre tenta restaurar o cache (funciona no celular e no PC)
   const cached = loadCache();
   if (cached && cached.csv) {
     const data = parseCSV(cached.csv);
     if (data.length) {
-      render(data, cached.fileName, `Último cache: ${cached.savedAt} — verificando arquivo...`);
-      if (!window.showOpenFilePicker) {
-        if (isMobileDevice()) setMobileCacheMode(cached.fileName, cached.savedAt);
+      render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
+      if (isMobileDevice()) {
+        setMobileCacheMode(cached.fileName, cached.savedAt);
+        return; // no mobile paramos aqui — não tenta handle
       }
     }
   }
 
-  // Tenta recuperar o arquivo memorizado em computadores e celulares
-  // que implementam a File System Access API.
+  // 2) No desktop, tenta retomar o FileSystemFileHandle
+  if (isMobileDevice()) return;
+
   const handle = await loadHandle();
   if (!handle) return;
   currentHandle = handle;
@@ -617,11 +598,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     } else {
       document.getElementById('remembered-name').textContent = handle.name;
       document.getElementById('perm-notice').style.display = 'block';
-      setStatus('offline', 'Aguardando autorização para reler o arquivo');
     }
-  } catch (err) {
-    setStatus('offline', 'Não foi possível recuperar a permissão do arquivo');
-  }
+  } catch (_) {}
 });
 </script>
 </body>
