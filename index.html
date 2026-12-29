@@ -203,7 +203,7 @@
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione o CSV da estação</div>
     <p class="picker-desc">
-      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao atualizar a página, os últimos dados ficam salvos no cache — no Android, se o arquivo aparecer bloqueado no Drive, baixe ou abra pela pasta local.
+      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao atualizar a página, os últimos dados ficam salvos em cache (sem auto-sync de arquivo local); no Android, se o arquivo aparecer bloqueado no Drive, baixe ou abra pela pasta local.
     </p>
     <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
     <input type="file" id="csv-input" accept="*/*" multiple>
@@ -302,13 +302,15 @@ async function loadHandle() {
 
 /* --- Cache de dados (PC e celular ao dar F5) --- */
 function saveCache(fileName, rawCsvText) {
+  const savedAt = new Date().toLocaleTimeString('pt-BR');
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({
       fileName,
       csv: rawCsvText,
-      savedAt: new Date().toLocaleTimeString('pt-BR')
+      savedAt
     }));
   } catch (_) {}
+  return savedAt;
 }
 
 function loadCache() {
@@ -454,6 +456,16 @@ function render(data, fileName, note) {
   setStatus('online', note || `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
 }
 
+function setMobileCacheMode(fileName, savedAt) {
+  clearInterval(refreshTimer);
+  clearInterval(countdownTimer);
+  currentHandle = null;
+  document.getElementById('timer-pill').style.display = 'none';
+  document.getElementById('btn-refresh').style.display = 'none';
+  setStatus('online', `Cache celular (${savedAt}) — sem auto-sync`);
+  document.getElementById('active-file-label').textContent = `${fileName} • snapshot local`;
+}
+
 async function readFromHandle(handle) {
   setStatus('loading', `Lendo ${handle.name}...`);
   const file = await handle.getFile();
@@ -537,10 +549,26 @@ document.getElementById('csv-input').addEventListener('change', async e => {
       return showError(`Arquivo "${f.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
     }
     showError('');
-    saveCache(f.name, text);
-    render(data, f.name, `Salvo no navegador às ${new Date().toLocaleTimeString('pt-BR')}`);
+    const savedAt = saveCache(f.name, text);
+    render(data, f.name, `Salvo no navegador às ${savedAt}`);
+    if (isMobileDevice()) {
+      setMobileCacheMode(f.name, savedAt);
+    }
   } catch (err) {
     showError('Não foi possível ler o arquivo no celular: ' + err.message);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (currentHandle) {
+    secondsLeft = REFRESH_SECONDS;
+    readFromHandle(currentHandle).catch(() => {});
+  } else {
+    const cached = loadCache();
+    if (cached && cached.csv) {
+      setStatus('online', `Cache celular (${cached.savedAt}) — sem auto-sync`);
+    }
   }
 });
 
@@ -550,6 +578,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     const data = parseCSV(cached.csv);
     if (data.length) {
       render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
+      if (isMobileDevice()) {
+        setMobileCacheMode(cached.fileName, cached.savedAt);
+        return;
+      }
     }
   }
 
