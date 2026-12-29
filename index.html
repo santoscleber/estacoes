@@ -109,7 +109,7 @@
   }
 
   .picker-title { font-size: 16px; font-weight: 700; color: var(--text); }
-  .picker-desc { font-size: 13px; color: var(--muted); max-width: 540px; line-height: 1.5; }
+  .picker-desc { font-size: 13px; color: var(--muted); max-width: 560px; line-height: 1.5; }
 
   .btn-open {
     background: var(--accent); color: #0b0f17; border: none;
@@ -203,10 +203,10 @@
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione o CSV da estação</div>
     <p class="picker-desc">
-      O caminho e os dados ficam <strong>salvos automaticamente</strong> neste navegador. Ao atualizar a página no computador ou no celular, você não precisará abrir o arquivo novamente — só se quiser trocar por outro.
+      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao atualizar a página, os últimos dados ficam salvos no cache — no Android, se o arquivo aparecer bloqueado no Drive, baixe ou abra pela pasta local.
     </p>
     <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
-    <input type="file" id="csv-input" accept=".csv,text/csv,*/*" multiple>
+    <input type="file" id="csv-input" accept="*/*" multiple>
     <div class="error-banner" id="error-banner"></div>
   </div>
 
@@ -264,6 +264,10 @@ let currentHandle = null;
 let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
 
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
 /* --- IndexedDB para lembrar o FileSystemFileHandle (PC) --- */
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -296,7 +300,7 @@ async function loadHandle() {
   }
 }
 
-/* --- Cache de dados (funciona no celular e no PC ao dar F5) --- */
+/* --- Cache de dados (PC e celular ao dar F5) --- */
 function saveCache(fileName, rawCsvText) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify({
@@ -328,10 +332,18 @@ function showError(msg) {
   el.style.display = msg ? 'block' : 'none';
 }
 
+function detectDelimiter(headerLine) {
+  const clean = headerLine.replace(/^\uFEFF/, '');
+  const semi = (clean.match(/;/g) || []).length;
+  const comma = (clean.match(/,/g) || []).length;
+  return semi > comma ? ';' : ',';
+}
+
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
   if (lines.length < 2) return [];
-  const header = lines[0].toLowerCase().split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+  const delim = detectDelimiter(lines[0]);
+  const header = lines[0].replace(/^\uFEFF/, '').toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
   const col = {
     date: header.indexOf('data'),
     time: header.indexOf('hora'),
@@ -343,7 +355,7 @@ function parseCSV(text) {
 
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
-    const c = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+    const c = lines[i].split(delim).map(v => v.trim().replace(/^"|"$/g, ''));
     if (c.length < 4) continue;
     let datePart = c[col.date];
     if (datePart.includes('/')) {
@@ -351,9 +363,9 @@ function parseCSV(text) {
       datePart = p[0].length === 4 ? `${p[0]}-${p[1]}-${p[2]}` : `${p[2]}-${p[1]}-${p[0]}`;
     }
     const ts = new Date(`${datePart}T${c[col.time]}`).getTime();
-    const T = parseFloat(c[col.temp]);
-    const RH = parseFloat(c[col.umid]);
-    const P = col.rain !== -1 ? (parseFloat(c[col.rain]) || 0) : 0;
+    const T = parseFloat(c[col.temp].replace(',', '.'));
+    const RH = parseFloat(c[col.umid].replace(',', '.'));
+    const P = col.rain !== -1 ? (parseFloat((c[col.rain] || '0').replace(',', '.')) || 0) : 0;
     if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
     rows.push({ ts, T, RH, P, timeStr: c[col.time] });
   }
@@ -479,11 +491,10 @@ function startPolling(handle) {
 
 async function openFilePicker() {
   showError('');
-  // Computador (Chrome/Edge): usa File System Access API para lembrar o caminho real
-  if (window.showOpenFilePicker) {
+  if (!isMobileDevice() && window.showOpenFilePicker) {
     try {
       const [handle] = await window.showOpenFilePicker({
-        types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'] } }],
+        types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
         multiple: false
       });
       await saveHandle(handle);
@@ -493,8 +504,9 @@ async function openFilePicker() {
       if (e.name === 'AbortError') return;
     }
   }
-  // Celular / fallback: abre seletor padrão
-  document.getElementById('csv-input').click();
+  const input = document.getElementById('csv-input');
+  input.value = '';
+  input.click();
 }
 
 document.getElementById('btn-open-main').addEventListener('click', openFilePicker);
@@ -518,15 +530,21 @@ document.getElementById('csv-input').addEventListener('change', async e => {
   if (!files.length) return;
   files.sort((a, b) => b.name.localeCompare(a.name));
   const f = files[0];
-  const text = await f.text();
-  const data = parseCSV(text);
-  if (!data.length) return showError('CSV inválido ou colunas incompatíveis.');
-  saveCache(f.name, text);
-  render(data, f.name, `Salvo no navegador às ${new Date().toLocaleTimeString('pt-BR')}`);
+  try {
+    const text = await f.text();
+    const data = parseCSV(text);
+    if (!data.length) {
+      return showError(`Arquivo "${f.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
+    }
+    showError('');
+    saveCache(f.name, text);
+    render(data, f.name, `Salvo no navegador às ${new Date().toLocaleTimeString('pt-BR')}`);
+  } catch (err) {
+    showError('Não foi possível ler o arquivo no celular: ' + err.message);
+  }
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
-  // 1) Restaura imediatamente o último arquivo salvo em cache (PC e celular)
   const cached = loadCache();
   if (cached && cached.csv) {
     const data = parseCSV(cached.csv);
@@ -535,7 +553,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  // 2) No computador, verifica se existe um handle salvo no IndexedDB
+  if (isMobileDevice()) return;
+
   const handle = await loadHandle();
   if (!handle) return;
   currentHandle = handle;
