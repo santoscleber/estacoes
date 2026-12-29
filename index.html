@@ -88,7 +88,6 @@
   }
   .icon-btn:hover { background: var(--surface-hover); }
   .icon-btn.primary { background: var(--accent); color: #0b0f17; border-color: transparent; }
-  .icon-btn.danger { border-color: rgba(255,107,107,0.4); color: #ff9c9c; }
 
   main {
     max-width: 1120px; margin: 0 auto; padding: 16px;
@@ -121,13 +120,6 @@
   .btn-open:active { transform: scale(0.98); }
 
   input[type=file] { display: none; }
-
-  .notice {
-    background: rgba(56, 189, 248, 0.1);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    color: #bae6fd; padding: 10px 14px; border-radius: 10px;
-    font-size: 12px; display: none; text-align: center;
-  }
 
   .error-banner {
     background: rgba(255, 107, 107, 0.12);
@@ -190,26 +182,19 @@
         <span>⟳</span> <span id="countdown">60s</span>
       </div>
       <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
-      <button class="icon-btn danger" id="btn-clear-cache" style="display:none" title="Limpar cache local">Limpar cache</button>
       <button class="icon-btn primary" id="btn-change">📂 Abrir / Trocar Arquivo</button>
     </div>
   </div>
 </header>
 
 <main>
-  <div class="notice" id="perm-notice">
-    O navegador lembrou o seu último arquivo (<strong id="remembered-name"></strong>). Clique em <strong>Retomar Leitura</strong> para continuar atualizando a cada 1 minuto.
-    <button class="icon-btn primary" id="btn-resume" style="margin-left:10px;">Retomar Leitura</button>
-  </div>
-
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione o CSV da estação</div>
     <p class="picker-desc">
-      <strong>Computador:</strong> o arquivo fica em memória e atualiza sozinho a cada 1 minuto.<br>
-      <strong>Celular:</strong> os dados são salvos no navegador. Ao atualizar a página os últimos dados reaparecem. Para ver dados novos, selecione o arquivo novamente (o cache antigo é substituído).
+      No computador, o arquivo selecionado atualiza a cada 1 minuto. No celular, basta escolher o CSV na hora.
     </p>
     <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
-    <input type="file" id="csv-input" accept=".csv,text/csv,text/plain,*/*" multiple>
+    <input type="file" id="csv-input" accept="*/*" multiple>
     <div class="error-banner" id="error-banner"></div>
   </div>
 
@@ -256,12 +241,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const DB_NAME = 'simuc_db_v2';
-const DB_VERSION = 2;
-const STORE_HANDLES = 'handles';
-const STORE_CACHE = 'csv_cache';
-const HANDLE_KEY = 'last_csv_handle';
-const CACHE_KEY = 'last_csv';
 const REFRESH_SECONDS = 60;
 
 let chartTU = null, chartP = null;
@@ -270,104 +249,9 @@ let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
 
 function isMobileDevice() {
-  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-         (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
-/* ========== IndexedDB ========== */
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(STORE_HANDLES)) {
-        db.createObjectStore(STORE_HANDLES);
-      }
-      if (!db.objectStoreNames.contains(STORE_CACHE)) {
-        db.createObjectStore(STORE_CACHE);
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function idbPut(storeName, key, value) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).put(value, key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function idbGet(storeName, key) {
-  const db = await openDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(storeName, 'readonly');
-    const req = tx.objectStore(storeName).get(key);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => resolve(null);
-  });
-}
-
-async function idbDelete(storeName, key) {
-  const db = await openDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    tx.objectStore(storeName).delete(key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
-  });
-}
-
-/* --- Handle (somente desktop) --- */
-async function saveHandle(handle) {
-  try { await idbPut(STORE_HANDLES, HANDLE_KEY, handle); } catch (_) {}
-}
-async function loadHandle() {
-  try { return await idbGet(STORE_HANDLES, HANDLE_KEY); } catch (_) { return null; }
-}
-
-/* --- Cache CSV (mobile + desktop) --- */
-async function saveCache(fileName, rawCsvText, lastModified = 0, size = 0) {
-  const savedAt = new Date().toLocaleTimeString('pt-BR');
-  const payload = {
-    fileName,
-    csv: rawCsvText,
-    savedAt,
-    lastModified,
-    size,
-    savedTimestamp: Date.now()
-  };
-  try {
-    await idbPut(STORE_CACHE, CACHE_KEY, payload);
-    // limpa o localStorage antigo se existir
-    try { localStorage.removeItem('simuc_last_csv_cache_v1'); } catch (_) {}
-  } catch (e) {
-    console.warn('Falha ao salvar cache IndexedDB:', e);
-  }
-  return savedAt;
-}
-
-async function loadCache() {
-  try {
-    return await idbGet(STORE_CACHE, CACHE_KEY);
-  } catch (_) {
-    return null;
-  }
-}
-
-async function clearAllCache() {
-  try {
-    await idbDelete(STORE_CACHE, CACHE_KEY);
-    await idbDelete(STORE_HANDLES, HANDLE_KEY);
-    try { localStorage.removeItem('simuc_last_csv_cache_v1'); } catch (_) {}
-  } catch (_) {}
-}
-
-/* ========== UI helpers ========== */
 function setStatus(state, text) {
   const dot = document.getElementById('status-dot');
   dot.className = 'brand-badge' + (state === 'offline' ? ' offline' : state === 'loading' ? ' loading' : '');
@@ -376,7 +260,7 @@ function setStatus(state, text) {
 
 function showError(msg) {
   const el = document.getElementById('error-banner');
-  el.textContent = msg || '';
+  el.textContent = msg;
   el.style.display = msg ? 'block' : 'none';
 }
 
@@ -499,31 +383,16 @@ function render(data, fileName, note) {
 
   document.getElementById('picker-panel').style.display = 'none';
   document.getElementById('dashboard').style.display = 'flex';
-  document.getElementById('btn-clear-cache').style.display = 'inline-block';
   setStatus('online', note || `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
 }
 
-function setMobileCacheMode(fileName, savedAt) {
-  clearInterval(refreshTimer);
-  clearInterval(countdownTimer);
-  currentHandle = null;
-  document.getElementById('timer-pill').style.display = 'none';
-  document.getElementById('btn-refresh').style.display = 'none';
-  setStatus('online', `Cache local (${savedAt}) — selecione o arquivo novamente para dados novos`);
-  document.getElementById('active-file-label').textContent = `${fileName} • snapshot`;
-  document.getElementById('btn-clear-cache').style.display = 'inline-block';
-}
-
-/* ========== Leitura de arquivo ========== */
 async function readFromHandle(handle) {
   setStatus('loading', `Lendo ${handle.name}...`);
   const file = await handle.getFile();
   const text = await file.text();
   const data = parseCSV(text);
   if (!data.length) throw new Error('CSV inválido ou vazio.');
-  await saveCache(file.name, text, file.lastModified, file.size);
   render(data, file.name, `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`);
-  document.getElementById('perm-notice').style.display = 'none';
   document.getElementById('timer-pill').style.display = 'flex';
   document.getElementById('btn-refresh').style.display = 'inline-block';
 }
@@ -552,27 +421,23 @@ function startPolling(handle) {
 
 async function openFilePicker() {
   showError('');
-  // No desktop tenta File System Access API
   if (!isMobileDevice() && window.showOpenFilePicker) {
     try {
       const [handle] = await window.showOpenFilePicker({
         types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
         multiple: false
       });
-      await saveHandle(handle);
       startPolling(handle);
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
     }
   }
-  // Mobile (e fallback): input file
   const input = document.getElementById('csv-input');
-  input.value = ''; // força o change mesmo se for o mesmo nome de arquivo
+  input.value = '';
   input.click();
 }
 
-/* ========== Eventos ========== */
 document.getElementById('btn-open-main').addEventListener('click', openFilePicker);
 document.getElementById('btn-change').addEventListener('click', openFilePicker);
 
@@ -583,101 +448,27 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
   }
 });
 
-document.getElementById('btn-resume').addEventListener('click', async () => {
-  if (!currentHandle) return;
-  const perm = await currentHandle.requestPermission({ mode: 'read' });
-  if (perm === 'granted') startPolling(currentHandle);
-});
-
-document.getElementById('btn-clear-cache').addEventListener('click', async () => {
-  if (!confirm('Limpar o cache local e voltar à tela inicial?')) return;
-  await clearAllCache();
-  clearInterval(refreshTimer);
-  clearInterval(countdownTimer);
-  currentHandle = null;
-  if (chartTU) { chartTU.destroy(); chartTU = null; }
-  if (chartP) { chartP.destroy(); chartP = null; }
-  document.getElementById('dashboard').style.display = 'none';
-  document.getElementById('picker-panel').style.display = 'flex';
-  document.getElementById('btn-clear-cache').style.display = 'none';
-  document.getElementById('timer-pill').style.display = 'none';
-  document.getElementById('btn-refresh').style.display = 'none';
-  document.getElementById('active-file-label').textContent = 'Nenhum arquivo carregado';
-  setStatus('offline', 'Cache limpo');
-  showError('');
-});
-
-document.getElementById('csv-input').addEventListener('change', async (e) => {
+document.getElementById('csv-input').addEventListener('change', async e => {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
-
-  // pega o arquivo mais recente pelo nome (ou pelo lastModified)
-  files.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+  files.sort((a, b) => b.name.localeCompare(a.name));
   const f = files[0];
-
   try {
-    setStatus('loading', `Lendo ${f.name}...`);
     const text = await f.text();
     const data = parseCSV(text);
-
     if (!data.length) {
-      showError(`Arquivo "${f.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
-      setStatus('offline', 'Arquivo inválido');
-      return;
+      return showError(`Arquivo "${f.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
     }
-
     showError('');
-    // SEMPRE sobrescreve o cache com o arquivo recém-selecionado
-    const savedAt = await saveCache(f.name, text, f.lastModified || 0, f.size || 0);
-    render(data, f.name, `Novo arquivo carregado às ${savedAt}`);
-
-    if (isMobileDevice()) {
-      setMobileCacheMode(f.name, savedAt);
-    }
+    clearInterval(refreshTimer);
+    clearInterval(countdownTimer);
+    currentHandle = null;
+    document.getElementById('timer-pill').style.display = 'none';
+    document.getElementById('btn-refresh').style.display = 'none';
+    render(data, f.name, `Carregado às ${new Date().toLocaleTimeString('pt-BR')}`);
   } catch (err) {
     showError('Não foi possível ler o arquivo: ' + err.message);
-    setStatus('offline', 'Erro de leitura');
   }
-});
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  if (currentHandle) {
-    secondsLeft = REFRESH_SECONDS;
-    readFromHandle(currentHandle).catch(() => {});
-  }
-});
-
-/* ========== Inicialização ========== */
-window.addEventListener('DOMContentLoaded', async () => {
-  // 1) Tenta restaurar cache (IndexedDB)
-  const cached = await loadCache();
-  if (cached && cached.csv) {
-    const data = parseCSV(cached.csv);
-    if (data.length) {
-      render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
-      if (isMobileDevice()) {
-        setMobileCacheMode(cached.fileName, cached.savedAt);
-        return;
-      }
-    }
-  }
-
-  // 2) Desktop: tenta retomar FileHandle
-  if (isMobileDevice()) return;
-
-  const handle = await loadHandle();
-  if (!handle) return;
-  currentHandle = handle;
-  try {
-    const perm = await handle.queryPermission({ mode: 'read' });
-    if (perm === 'granted') {
-      startPolling(handle);
-    } else {
-      document.getElementById('remembered-name').textContent = handle.name;
-      document.getElementById('perm-notice').style.display = 'block';
-    }
-  } catch (_) {}
 });
 </script>
 </body>
