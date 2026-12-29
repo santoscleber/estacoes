@@ -2,16 +2,26 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-<title>SIMUC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>SIMUC — Monitoramento Meteorológico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
-
   :root {
-    --bg: #0d1117; --surface: #161b22; --surface2: #1c2333; --border: rgba(255,255,255,0.08);
-    --text: #e6edf3; --muted: #7d8590; --accent: #58a6ff; --temp-color: #ff7b72;
-    --umid-color: #79c0ff; --card-radius: 12px;
+    --bg: #0b0f17;
+    --surface: #131926;
+    --surface-hover: #1a2234;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #f0f4f8;
+    --muted: #8b9bb4;
+    --accent: #38bdf8;
+    --temp: #ff6b6b;
+    --umid: #4dabf7;
+    --dew: #51cf66;
+    --rain: #339af0;
+    --radius: 16px;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -20,112 +30,226 @@
     font-family: 'IBM Plex Sans', sans-serif;
     background: var(--bg);
     color: var(--text);
-    padding-bottom: 30px;
+    min-height: 100vh;
+    padding-bottom: 36px;
+    -webkit-font-smoothing: antialiased;
   }
 
   header {
-    position: sticky; top: 0; z-index: 100;
-    background: rgba(13,17,23,0.95); backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(11, 15, 23, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
-    padding: 12px 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 12px 16px;
   }
 
-  main { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--card-radius);
-    overflow: hidden;
-  }
-
-  .file-zone {
-    padding: 16px;
+  .header-inner {
+    max-width: 1120px;
+    margin: 0 auto;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
   }
 
-  .file-btn {
-    background: var(--surface2);
-    padding: 14px 18px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 15px;
-    color: var(--accent);
-    border: 1.5px dashed var(--accent);
-    font-weight: 600;
-    touch-action: manipulation;
+  .brand { display: flex; align-items: center; gap: 10px; }
+
+  .brand-badge {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--dew); box-shadow: 0 0 10px var(--dew); flex-shrink: 0;
+  }
+  .brand-badge.offline { background: var(--temp); box-shadow: 0 0 10px var(--temp); }
+  .brand-badge.loading { background: #fcc419; box-shadow: 0 0 10px #fcc419; animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  header .subtitle { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .status-pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 999px;
+    display: flex; align-items: center; gap: 6px;
   }
 
-  .file-btn:active { background: #21262d; }
+  .icon-btn {
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 7px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface-hover); }
+  .icon-btn.primary { background: var(--accent); color: #0b0f17; border-color: transparent; }
+
+  main {
+    max-width: 1120px; margin: 0 auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+
+  .picker-card {
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+  }
+
+  .picker-title { font-size: 16px; font-weight: 700; color: var(--text); }
+  .picker-desc { font-size: 13px; color: var(--muted); max-width: 560px; line-height: 1.5; }
+
+  .btn-open {
+    background: var(--accent); color: #0b0f17; border: none;
+    padding: 14px 24px; border-radius: 12px; font-size: 15px;
+    font-weight: 700; cursor: pointer; display: inline-flex;
+    align-items: center; gap: 8px;
+  }
+  .btn-open:active { transform: scale(0.98); }
 
   input[type=file] { display: none; }
 
-  .chart-wrap { position: relative; height: 250px; width: 100%; padding: 10px; }
-
-  @media (max-width: 600px) {
-    .file-zone { padding: 14px; }
-    .file-btn { padding: 16px 20px; font-size: 16px; }
-    .metric-value { font-size: 23px; }
-    .chart-wrap { height: 235px; }
+  .notice {
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd; padding: 10px 14px; border-radius: 10px;
+    font-size: 12px; display: none; text-align: center;
   }
 
-  .dashboard-row { display: flex; gap: 10px; flex-direction: column; }
-  .center-metrics {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1px;
-    background: var(--border);
-    border-radius: var(--card-radius);
-    overflow: hidden;
+  .error-banner {
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    color: #ff9c9c; padding: 10px 14px; border-radius: 10px;
+    font-size: 13px; display: none;
   }
-  .metric { background: var(--surface); padding: 14px 12px; text-align: center; }
-  .metric-label { font-size: 10px; color: var(--muted); font-weight: 600; }
-  .metric-value { font-family: 'IBM Plex Mono', monospace; font-size: 23px; font-weight: 600; }
-  .card-header { padding: 10px 14px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
-  .update-row { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  .dashboard { display: none; flex-direction: column; gap: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    display: flex; flex-direction: column; gap: 6px; position: relative;
+  }
+  .kpi-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .kpi-card.temp::before { background: var(--temp); }
+  .kpi-card.umid::before { background: var(--umid); }
+  .kpi-card.dew::before  { background: var(--dew); }
+  .kpi-card.rain::before { background: var(--rain); }
+
+  .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+  .kpi-value { font-family: 'IBM Plex Mono', monospace; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .kpi-unit { font-size: 14px; color: var(--muted); margin-left: 2px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+  .charts-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .card-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+  .chart-wrap { position: relative; height: 290px; width: 100%; padding: 12px; }
+
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  @media (min-width: 900px) {
+    .charts-grid { grid-template-columns: 1.45fr 1fr; }
+    .chart-wrap { height: 320px; }
+  }
+  @media (max-width: 680px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi-value { font-size: 26px; }
+    .chart-wrap { height: 245px; }
+    #btn-change { display: none !important; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1 style="font-size:15px; text-align: center;">SIMUC - Sistema Integrado de Meteorologia e Mudanças Climáticas</h1>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-badge offline" id="status-dot"></span>
+      <div>
+        <h1>SIMUC</h1>
+        <div class="subtitle" id="active-file-label">Nenhum arquivo carregado</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="status-pill" id="timer-pill" style="display:none">
+        <span>⟳</span> <span id="countdown">60s</span>
+      </div>
+      <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
+      <button class="icon-btn primary" id="btn-change">📂 Abrir / Trocar Arquivo</button>
+    </div>
+  </div>
 </header>
 
 <main>
-  <div class="card" id="file-card">
-    <div class="file-zone">
-      <label class="file-btn" for="csv-input" id="file-label">📂 Selecionar Arquivos</label>
-      <input type="file" id="csv-input" accept="*" multiple>
-      <div id="station-name" style="font-size:13px; color:var(--muted); flex:1; text-align:right;">
-        Aguardando arquivo...
+  <div class="notice" id="perm-notice">
+    O navegador lembrou o seu último arquivo (<strong id="remembered-name"></strong>). Clique em <strong>Retomar Leitura</strong> para continuar atualizando a cada 1 minuto.
+    <button class="icon-btn primary" id="btn-resume" style="margin-left:10px;">Retomar Leitura</button>
+  </div>
+
+  <div class="card picker-card" id="picker-panel">
+    <div class="picker-title">Selecione o CSV da estação</div>
+    <p class="picker-desc">
+      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao atualizar a página, os últimos dados ficam salvos no cache — no Android, se o arquivo aparecer bloqueado no Drive, baixe ou abra pela pasta local.
+    </p>
+    <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
+    <input type="file" id="csv-input" accept="*/*" multiple>
+    <div class="error-banner" id="error-banner"></div>
+  </div>
+
+  <div class="dashboard" id="dashboard">
+    <div class="kpi-grid">
+      <div class="kpi-card temp">
+        <div class="kpi-label">Temperatura</div>
+        <div class="kpi-value" style="color:var(--temp)"><span id="v-temp">—</span><span class="kpi-unit">°C</span></div>
+        <div class="kpi-sub" id="sub-temp">Mín — / Máx —</div>
+      </div>
+      <div class="kpi-card umid">
+        <div class="kpi-label">Umidade Relativa</div>
+        <div class="kpi-value" style="color:var(--umid)"><span id="v-umid">—</span><span class="kpi-unit">%</span></div>
+        <div class="kpi-sub" id="sub-umid">Mín — / Máx —</div>
+      </div>
+      <div class="kpi-card dew">
+        <div class="kpi-label">Ponto de Orvalho</div>
+        <div class="kpi-value" style="color:var(--dew)"><span id="v-dew">—</span><span class="kpi-unit">°C</span></div>
+        <div class="kpi-sub">Estimado (Magnus)</div>
+      </div>
+      <div class="kpi-card rain">
+        <div class="kpi-label">Chuva Acumulada</div>
+        <div class="kpi-value" style="color:var(--rain)"><span id="v-precip">—</span><span class="kpi-unit">mm</span></div>
+        <div class="kpi-sub" id="sub-last-time">Última leitura: —</div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Temperatura e Umidade (Média Horária)</span></div>
+        <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-title">Precipitação Acumulada (Horária)</span></div>
+        <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
       </div>
     </div>
   </div>
 
-  <div class="dashboard-row" id="dashboard-main" style="display:none">
-    <div class="card">
-      <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
-    </div>
-
-    <div class="card center-metrics">
-      <div class="metric"><div class="metric-label">Temperatura atual</div><div class="metric-value temp" style="color:#d36956"><span id="v-temp">—</span><small class="metric-unit">°C</small></div></div>
-      <div class="metric"><div class="metric-label">Umidade atual</div><div class="metric-value umid" style="color:#56a7d3"><span id="v-umid">—</span><small class="metric-unit">%</small></div></div>
-      <div class="metric"><div class="metric-label">Ponto de orvalho atual</div><div class="metric-value" style="color:#56d364"><span id="v-dew">—</span><small class="metric-unit">°C</small></div></div>
-      <div class="metric"><div class="metric-label">Chuva acumulada do dia</div><div class="metric-value precip" style="color:#56a7d3"><span id="v-precip">—</span><small class="metric-unit">mm</small></div></div>
-    </div>
-
-    <div class="card">
-      <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
-    </div>
-  </div>
-
-  <div class="update-row" id="update-row" style="display:none">
-    Desenvolvido por Cleber Assis dos Santos • <span id="sync-status"></span>
-  </div>
+  <footer>
+    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando arquivo</span>
+  </footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -133,15 +257,19 @@
 const DB_NAME = 'simuc_file_memory';
 const STORE_NAME = 'handles';
 const HANDLE_KEY = 'last_csv_handle';
-const REFRESH_MS = 60000;
+const CACHE_KEY = 'simuc_last_csv_cache_v1';
+const REFRESH_SECONDS = 60;
 
-let chartTU = null, chartP = null, lastRawData = [];
-let currentHandle = null, pollTimer = null;
+let chartTU = null, chartP = null;
+let currentHandle = null;
+let refreshTimer = null, countdownTimer = null;
+let secondsLeft = REFRESH_SECONDS;
 
 function isMobileDevice() {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 }
 
+/* --- IndexedDB para lembrar o FileSystemFileHandle (PC) --- */
 function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, 1);
@@ -154,7 +282,8 @@ function openDB() {
 async function saveHandle(handle) {
   try {
     const db = await openDB();
-    db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).put(handle, HANDLE_KEY);
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).put(handle, HANDLE_KEY);
   } catch (_) {}
 }
 
@@ -162,44 +291,74 @@ async function loadHandle() {
   try {
     const db = await openDB();
     return await new Promise(resolve => {
-      const req = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(HANDLE_KEY);
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(HANDLE_KEY);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => resolve(null);
     });
-  } catch (_) { return null; }
+  } catch (_) {
+    return null;
+  }
 }
 
-function clearOldState() {
-  lastRawData = [];
-  if (chartTU) { chartTU.destroy(); chartTU = null; }
-  if (chartP) { chartP.destroy(); chartP = null; }
+/* --- Cache de dados (PC e celular ao dar F5) --- */
+function saveCache(fileName, rawCsvText) {
   try {
-    localStorage.removeItem('simuc_last_csv_cache_v1');
-    localStorage.removeItem('simuc_last_csv_cache_v2');
-    localStorage.removeItem('simuc_last_csv_cache_v3');
-    sessionStorage.removeItem('simuc_last_csv_cache_v1');
+    localStorage.removeItem(CACHE_KEY);
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      fileName,
+      csv: rawCsvText,
+      savedAt: new Date().toLocaleTimeString('pt-BR')
+    }));
   } catch (_) {}
 }
 
-function readFileFreshText(file) {
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function readFileTextFresh(file) {
   const blob = typeof file.slice === 'function' ? file.slice(0, file.size, file.type) : file;
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = () => {
       if (typeof file.text === 'function') file.text().then(resolve, reject);
-      else reject(reader.error || new Error('Erro ao ler arquivo'));
+      else reject(reader.error || new Error('Falha ao ler arquivo'));
     };
     reader.readAsText(blob, 'utf-8');
   });
 }
 
-function parseCSV(text) {
-  const lines = text.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
-  if (lines.length < 2) return [];
+function setStatus(state, text) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'brand-badge' + (state === 'offline' ? ' offline' : state === 'loading' ? ' loading' : '');
+  if (text) document.getElementById('last-sync').textContent = text;
+}
 
-  const delim = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
-  const header = lines[0].toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function detectDelimiter(headerLine) {
+  const clean = headerLine.replace(/^\uFEFF/, '');
+  const semi = (clean.match(/;/g) || []).length;
+  const comma = (clean.match(/,/g) || []).length;
+  return semi > comma ? ';' : ',';
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const delim = detectDelimiter(lines[0]);
+  const header = lines[0].replace(/^\uFEFF/, '').toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
   const col = {
     date: header.indexOf('data'),
     time: header.indexOf('hora'),
@@ -213,97 +372,81 @@ function parseCSV(text) {
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(delim).map(v => v.trim().replace(/^"|"$/g, ''));
     if (c.length < 4) continue;
-    try {
-      let datePart = c[col.date];
-      if (datePart.includes('/')) {
-        const parts = datePart.split('/');
-        if (parts[0].length === 4) datePart = `${parts[0]}-${parts[1]}-${parts[2]}`;
-        else datePart = `${parts[2]}-${parts[1]}-${parts[0]}`;
-      }
-      const ts = new Date(`${datePart}T${c[col.time]}`).getTime();
-      const T = parseFloat(c[col.temp].replace(',', '.'));
-      const RH = parseFloat(c[col.umid].replace(',', '.'));
-      const P = col.rain !== -1 ? (parseFloat((c[col.rain] || '0').replace(',', '.')) || 0) : 0;
-      if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
-      rows.push({ ts, T, RH, P });
-    } catch (_) {}
-  }
-  return rows;
-}
-
-function processHourlyData(rawData) {
-  const hourlyMap = new Map();
-  rawData.forEach(d => {
-    const date = new Date(d.ts);
-    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}-${date.getHours()}`;
-    if (!hourlyMap.has(key)) {
-      hourlyMap.set(key, { label: `${date.getHours()}h`, tSum: 0, uSum: 0, pSum: 0, count: 0, sortKey: date.getTime() });
+    let datePart = c[col.date];
+    if (datePart.includes('/')) {
+      const p = datePart.split('/');
+      datePart = p[0].length === 4 ? `${p[0]}-${p[1]}-${p[2]}` : `${p[2]}-${p[1]}-${p[0]}`;
     }
-    const entry = hourlyMap.get(key);
-    entry.tSum += d.T; entry.uSum += d.RH; entry.pSum += d.P; entry.count++;
-  });
-  return Array.from(hourlyMap.values()).sort((a, b) => a.sortKey - b.sortKey)
-    .map(h => ({
-      label: h.label,
-      tempAvg: h.tSum / h.count,
-      umidAvg: h.uSum / h.count,
-      precipSum: h.pSum
-    }));
+    const ts = new Date(`${datePart}T${c[col.time]}`).getTime();
+    const T = parseFloat(c[col.temp].replace(',', '.'));
+    const RH = parseFloat(c[col.umid].replace(',', '.'));
+    const P = col.rain !== -1 ? (parseFloat((c[col.rain] || '0').replace(',', '.')) || 0) : 0;
+    if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
+    rows.push({ ts, T, RH, P, timeStr: c[col.time] });
+  }
+  return rows.sort((a, b) => a.ts - b.ts);
 }
 
-function render(statusText) {
-  if (!lastRawData.length) return;
+function processHourly(raw) {
+  const map = new Map();
+  raw.forEach(d => {
+    const dt = new Date(d.ts);
+    const key = `${dt.getFullYear()}-${dt.getMonth()+1}-${dt.getDate()}-${dt.getHours()}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        label: `${String(dt.getHours()).padStart(2,'0')}h`,
+        tSum: 0, uSum: 0, pSum: 0, count: 0,
+        sortKey: new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), dt.getHours()).getTime()
+      });
+    }
+    const e = map.get(key);
+    e.tSum += d.T; e.uSum += d.RH; e.pSum += d.P; e.count++;
+  });
+  return Array.from(map.values()).sort((a,b) => a.sortKey - b.sortKey).map(h => ({
+    label: h.label, tempAvg: h.tSum/h.count, umidAvg: h.uSum/h.count, precipSum: h.pSum
+  }));
+}
 
-  const latest = lastRawData[lastRawData.length - 1];
-  const hourlyData = processHourlyData(lastRawData);
-  const totalRain = lastRawData.reduce((s, d) => s + d.P, 0);
+function dewPoint(T, RH) {
+  const a = 17.625, b = 243.04;
+  const g = Math.log(Math.max(RH, 1) / 100) + (a * T) / (b + T);
+  return (b * g) / (a - g);
+}
+
+function render(data, fileName, note) {
+  if (!data.length) return;
+  const latest = data[data.length - 1];
+  const hourly = processHourly(data);
+  const temps = data.map(d => d.T);
+  const umids = data.map(d => d.RH);
 
   document.getElementById('v-temp').textContent = latest.T.toFixed(1);
+  document.getElementById('sub-temp').textContent = `Mín ${Math.min(...temps).toFixed(1)}° / Máx ${Math.max(...temps).toFixed(1)}°`;
   document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
-  document.getElementById('v-precip').textContent = totalRain.toFixed(2);
+  document.getElementById('sub-umid').textContent = `Mín ${Math.min(...umids).toFixed(0)}% / Máx ${Math.max(...umids).toFixed(0)}%`;
+  document.getElementById('v-dew').textContent = dewPoint(latest.T, latest.RH).toFixed(1);
+  document.getElementById('v-precip').textContent = data.reduce((s, d) => s + d.P, 0).toFixed(2);
+  document.getElementById('sub-last-time').textContent = `Última leitura: ${latest.timeStr.slice(0,5)}`;
+  document.getElementById('active-file-label').textContent = fileName;
 
-  const dew = latest.T - ((100 - latest.RH) / 5);
-  document.getElementById('v-dew').textContent = dew.toFixed(1);
-
-  updateCharts(hourlyData);
-
-  document.getElementById('file-card').style.display = 'none';
-  document.getElementById('dashboard-main').style.display = 'flex';
-  document.getElementById('update-row').style.display = 'block';
-  if (statusText) document.getElementById('sync-status').textContent = statusText;
-}
-
-function updateCharts(hourly) {
   const labels = hourly.map(h => h.label);
-  const legendHidden = { display: false };
-
   if (chartTU) chartTU.destroy();
   chartTU = new Chart(document.getElementById('chart-tu'), {
     type: 'line',
     data: {
       labels,
       datasets: [
-        { label: 'Temperatura (°C)', data: hourly.map(h => h.tempAvg), borderColor: '#ff7b72', backgroundColor: '#ff7b72', tension: 0.3, yAxisID: 'y' },
-        { label: 'Umidade (%)', data: hourly.map(h => h.umidAvg), borderColor: '#79c0ff', backgroundColor: '#79c0ff', tension: 0.3, yAxisID: 'y2' }
+        { label: 'Temperatura (°C)', data: hourly.map(h => +h.tempAvg.toFixed(1)), borderColor: '#ff6b6b', borderWidth: 2, pointRadius: 2.5, tension: 0.35, yAxisID: 'y' },
+        { label: 'Umidade (%)', data: hourly.map(h => +h.umidAvg.toFixed(0)), borderColor: '#4dabf7', borderWidth: 2, pointRadius: 2.5, tension: 0.35, yAxisID: 'y2' }
       ]
     },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: legendHidden },
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } } },
       scales: {
-        y: {
-          position: 'left',
-          title: { display: true, text: 'Temperatura (°C)', color: '#ff7b72' },
-          ticks: { color: '#ff7b72', stepSize: 1, callback: v => v.toFixed(0) },
-          grid: { color: 'rgba(255,255,255,0.05)' }
-        },
-        y2: {
-          position: 'right',
-          title: { display: true, text: 'Umidade (%)', color: '#79c0ff' },
-          ticks: { color: '#79c0ff', stepSize: 5, callback: v => v.toFixed(0) },
-          grid: { drawOnChartArea: false }
-        }
+        x: { ticks: { color: '#8b9bb4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { position: 'left', ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y2: { position: 'right', ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) }, grid: { drawOnChartArea: false } }
       }
     }
   });
@@ -311,99 +454,135 @@ function updateCharts(hourly) {
   if (chartP) chartP.destroy();
   chartP = new Chart(document.getElementById('chart-precip'), {
     type: 'bar',
-    data: {
-      labels,
-      datasets: [{ label: 'Chuva (mm)', data: hourly.map(h => h.precipSum), backgroundColor: '#58a6ff' }]
-    },
+    data: { labels, datasets: [{ label: 'Chuva (mm)', data: hourly.map(h => +h.precipSum.toFixed(2)), backgroundColor: 'rgba(51,154,240,0.85)', borderRadius: 6 }] },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: legendHidden },
+      responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: {
-        y: {
-          beginAtZero: true,
-          title: { display: true, text: 'Precipitação (mm)', color: '#58a6ff' },
-          ticks: { color: '#58a6ff' },
-          grid: { color: 'rgba(255,255,255,0.05)' }
-        }
+        x: { ticks: { color: '#8b9bb4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { beginAtZero: true, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
       }
     }
   });
+
+  document.getElementById('picker-panel').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'flex';
+  setStatus('online', note || `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
 }
 
-async function readHandleOnce(handle) {
+async function readFromHandle(handle) {
+  setStatus('loading', `Lendo ${handle.name}...`);
   const file = await handle.getFile();
-  const text = await readFileFreshText(file);
-  const rows = parseCSV(text).sort((a, b) => a.ts - b.ts);
-  if (!rows.length) return;
-  clearOldState();
-  lastRawData = rows;
-  document.getElementById('station-name').textContent = file.name;
-  render(`Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (1 min)`);
+  const text = await readFileTextFresh(file);
+  const data = parseCSV(text);
+  if (!data.length) throw new Error('CSV inválido ou vazio.');
+  saveCache(file.name, text);
+  render(data, file.name, `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`);
+  document.getElementById('perm-notice').style.display = 'none';
+  document.getElementById('timer-pill').style.display = 'flex';
+  document.getElementById('btn-refresh').style.display = 'inline-block';
 }
 
-function startDesktopPolling(handle) {
-  clearInterval(pollTimer);
+function startPolling(handle) {
+  clearInterval(refreshTimer);
+  clearInterval(countdownTimer);
   currentHandle = handle;
-  readHandleOnce(handle).catch(() => {});
-  pollTimer = setInterval(() => {
-    if (currentHandle) readHandleOnce(currentHandle).catch(() => {});
-  }, REFRESH_MS);
+  secondsLeft = REFRESH_SECONDS;
+  document.getElementById('countdown').textContent = `${secondsLeft}s`;
+
+  readFromHandle(handle).catch(err => {
+    setStatus('offline', 'Erro ao reler arquivo');
+    showError(err.message);
+  });
+
+  countdownTimer = setInterval(() => {
+    secondsLeft = secondsLeft <= 1 ? REFRESH_SECONDS : secondsLeft - 1;
+    document.getElementById('countdown').textContent = `${secondsLeft}s`;
+  }, 1000);
+
+  refreshTimer = setInterval(() => {
+    readFromHandle(currentHandle).catch(() => {});
+  }, REFRESH_SECONDS * 1000);
 }
 
-const fileInput = document.getElementById('csv-input');
-const fileLabel = document.getElementById('file-label');
+async function openFilePicker() {
+  showError('');
+  if (!isMobileDevice() && window.showOpenFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
+        multiple: false
+      });
+      await saveHandle(handle);
+      startPolling(handle);
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  const input = document.getElementById('csv-input');
+  input.value = '';
+  input.click();
+}
 
-fileLabel.addEventListener('click', async e => {
-  if (isMobileDevice() || !window.showOpenFilePicker) return;
-  e.preventDefault();
-  try {
-    const [handle] = await window.showOpenFilePicker({
-      types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
-      multiple: false
-    });
-    await saveHandle(handle);
-    startDesktopPolling(handle);
-  } catch (err) {
-    if (err.name !== 'AbortError') fileInput.click();
+document.getElementById('btn-open-main').addEventListener('click', openFilePicker);
+document.getElementById('btn-change').addEventListener('click', openFilePicker);
+
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  if (currentHandle) {
+    secondsLeft = REFRESH_SECONDS;
+    readFromHandle(currentHandle).catch(() => {});
   }
 });
 
-fileInput.addEventListener('change', e => {
-  const files = e.target.files;
-  if (!files || !files.length) return;
+document.getElementById('btn-resume').addEventListener('click', async () => {
+  if (!currentHandle) return;
+  const perm = await currentHandle.requestPermission({ mode: 'read' });
+  if (perm === 'granted') startPolling(currentHandle);
+});
 
-  const list = Array.from(files);
-  Promise.all(list.map(f => readFileFreshText(f).catch(() => ''))).then(texts => {
-    let allData = [];
-    texts.forEach(t => { if (t) allData = allData.concat(parseCSV(t)); });
-    allData.sort((a, b) => a.ts - b.ts);
-
-    if (allData.length > 0) {
-      clearOldState();
-      lastRawData = allData;
-      document.getElementById('station-name').textContent = list[0].name;
-      render(`Lido às ${new Date().toLocaleTimeString('pt-BR')}`);
-    } else {
-      alert('Erro: Não foi possível ler dados válidos.');
+document.getElementById('csv-input').addEventListener('change', async e => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+  files.sort((a, b) => b.name.localeCompare(a.name));
+  const f = files[0];
+  try {
+    const text = await readFileTextFresh(f);
+    const data = parseCSV(text);
+    if (!data.length) {
+      return showError(`Arquivo "${f.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
     }
-    fileInput.value = '';
-  }).catch(() => {
-    alert('Erro ao ler o arquivo.');
-    fileInput.value = '';
-  });
+    showError('');
+    saveCache(f.name, text);
+    render(data, f.name, `Salvo no navegador às ${new Date().toLocaleTimeString('pt-BR')}`);
+  } catch (err) {
+    showError('Não foi possível ler o arquivo no celular: ' + err.message);
+  } finally {
+    e.target.value = '';
+  }
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
-  if (isMobileDevice()) {
-    clearOldState();
-    return;
+  const cached = loadCache();
+  if (cached && cached.csv) {
+    const data = parseCSV(cached.csv);
+    if (data.length) {
+      render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
+    }
   }
+
+  if (isMobileDevice()) return;
+
   const handle = await loadHandle();
   if (!handle) return;
+  currentHandle = handle;
   try {
     const perm = await handle.queryPermission({ mode: 'read' });
-    if (perm === 'granted') startDesktopPolling(handle);
+    if (perm === 'granted') {
+      startPolling(handle);
+    } else {
+      document.getElementById('remembered-name').textContent = handle.name;
+      document.getElementById('perm-notice').style.display = 'block';
+    }
   } catch (_) {}
 });
 </script>
