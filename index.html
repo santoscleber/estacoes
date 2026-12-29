@@ -182,7 +182,7 @@
         <span>⟳</span> <span id="countdown">60s</span>
       </div>
       <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
-      <button class="icon-btn primary" id="btn-change">📂 Abrir / Trocar Arquivo</button>
+      <button class="icon-btn primary" id="btn-change" style="display:none">📂 Abrir / Trocar Arquivo</button>
     </div>
   </div>
 </header>
@@ -384,6 +384,7 @@ function render(data, fileName, note) {
 
   document.getElementById('picker-panel').style.display = 'none';
   document.getElementById('dashboard').style.display = 'flex';
+  document.getElementById('btn-change').style.display = 'inline-block';
   setStatus('online', note || `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
 }
 
