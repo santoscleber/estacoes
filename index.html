@@ -2,141 +2,538 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-<title>SIMUC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>SIMUC — Monitoramento Meteorológico</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
-
   :root {
-    --bg: #0d1117; --surface: #161b22; --surface2: #1c2333; --border: rgba(255,255,255,0.08);
-    --text: #e6edf3; --muted: #7d8590; --accent: #58a6ff; --temp-color: #ff7b72;
-    --umid-color: #79c0ff; --card-radius: 12px;
+    --bg: #0b0f17;
+    --surface: #131926;
+    --surface-hover: #1a2234;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #f0f4f8;
+    --muted: #8b9bb4;
+    --accent: #38bdf8;
+    --temp: #ff6b6b;
+    --umid: #4dabf7;
+    --dew: #51cf66;
+    --rain: #339af0;
+    --radius: 16px;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
-  body { 
-    font-family: 'IBM Plex Sans', sans-serif; 
-    background: var(--bg); 
-    color: var(--text); 
-    padding-bottom: 30px;
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 36px;
+    -webkit-font-smoothing: antialiased;
   }
 
-  header { 
-    position: sticky; top: 0; z-index: 100; 
-    background: rgba(13,17,23,0.95); backdrop-filter: blur(12px); 
-    border-bottom: 1px solid var(--border); 
-    padding: 12px 16px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(11, 15, 23, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
   }
 
-  main { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-
-  .card { 
-    background: var(--surface); 
-    border: 1px solid var(--border); 
-    border-radius: var(--card-radius); 
-    overflow: hidden; 
-  }
-
-  .file-zone { 
-    padding: 16px; 
-    display: flex; 
-    justify-content: space-between; 
-    align-items: center; 
-    gap: 12px; 
+  .header-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     flex-wrap: wrap;
   }
 
-  .file-btn { 
-    background: var(--surface2); 
-    padding: 14px 18px; 
-    border-radius: 8px; 
-    cursor: pointer; 
-    font-size: 15px; 
-    color: var(--accent); 
-    border: 1.5px dashed var(--accent); 
-    font-weight: 600; 
-    touch-action: manipulation;
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
   }
 
-  .file-btn:active { background: #21262d; }
-
-  input[type=file] { display: none; }
-
-  .chart-wrap { position: relative; height: 250px; width: 100%; padding: 10px; }
-
-  @media (max-width: 600px) {
-    .file-zone { padding: 14px; }
-    .file-btn { padding: 16px 20px; font-size: 16px; }
-    .metric-value { font-size: 23px; }
-    .chart-wrap { height: 235px; }
+  .brand-badge {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--dew);
+    box-shadow: 0 0 10px var(--dew);
+    flex-shrink: 0;
   }
 
-  .dashboard-row { display: flex; gap: 10px; flex-direction: column; }
-  .center-metrics { 
-    display: grid; 
-    grid-template-columns: 1fr 1fr; 
-    gap: 1px; 
-    background: var(--border); 
-    border-radius: var(--card-radius); 
+  .brand-badge.offline {
+    background: var(--temp);
+    box-shadow: 0 0 10px var(--temp);
+  }
+
+  .brand-badge.loading {
+    background: #fcc419;
+    box-shadow: 0 0 10px #fcc419;
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  header h1 {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+  }
+
+  header .subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .status-pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .icon-btn:hover { background: var(--surface-hover); }
+  .icon-btn:active { transform: scale(0.97); }
+
+  /* Container */
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     overflow: hidden;
   }
-  .metric { background: var(--surface); padding: 14px 12px; text-align: center; }
-  .metric-label { font-size: 10px; color: var(--muted); font-weight: 600; }
-  .metric-value { font-family: 'IBM Plex Mono', monospace; font-size: 23px; font-weight: 600; }
-  .card-header { padding: 10px 14px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; border-bottom: 1px solid var(--border); }
-  .update-row { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* Painel de Configuração do Drive */
+  .config-card {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .config-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .config-desc {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .url-input {
+    flex: 1;
+    min-width: 240px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .url-input:focus { border-color: var(--accent); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0b0f17;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .btn-primary:hover { opacity: 0.9; }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .divider::before, .divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .file-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: transparent;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--muted);
+    border: 1px dashed var(--border);
+    font-weight: 500;
+    transition: border-color 0.2s, color 0.2s;
+  }
+
+  .file-btn:hover { border-color: var(--accent); color: var(--text); }
+  input[type=file] { display: none; }
+
+  .error-banner {
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    color: #ff9c9c;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    display: none;
+  }
+
+  /* Dashboard Grid */
+  .dashboard {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .kpi-card.temp::before { background: var(--temp); }
+  .kpi-card.umid::before { background: var(--umid); }
+  .kpi-card.dew::before  { background: var(--dew); }
+  .kpi-card.rain::before { background: var(--rain); }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .kpi-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .kpi-unit {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+    margin-left: 2px;
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .card-header {
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 290px;
+    width: 100%;
+    padding: 12px;
+  }
+
+  footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  /* Responsividade */
+  @media (min-width: 900px) {
+    .charts-grid {
+      grid-template-columns: 1.45fr 1fr;
+    }
+    .chart-wrap { height: 320px; }
+  }
+
+  @media (max-width: 680px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .kpi-value { font-size: 26px; }
+    .chart-wrap { height: 245px; }
+    .header-inner { justify-content: space-between; }
+    .status-pill { font-size: 10px; padding: 5px 8px; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1 style="font-size:15px; text-align: center;">SIMUC - Sistema Integrado de Meteorologia e Mudanças Climáticas</h1>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-badge offline" id="status-dot"></span>
+      <div>
+        <h1>SIMUC</h1>
+        <div class="subtitle">Sistema Integrado de Meteorologia e Mudanças Climáticas</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="status-pill" id="timer-pill" style="display:none">
+        <span>⟳</span> <span id="countdown">60s</span>
+      </div>
+      <button class="icon-btn" id="btn-refresh" style="display:none" title="Atualizar agora">Atualizar</button>
+      <button class="icon-btn" id="btn-config" title="Configurar fonte de dados">⚙ Fonte</button>
+    </div>
+  </div>
 </header>
 
 <main>
-  <div class="card" id="file-card">
-    <div class="file-zone">
-      <label class="file-btn" for="csv-input">📂 Selecionar Arquivos</label>
-      <input type="file" id="csv-input" accept="*" multiple>
-      <div id="station-name" style="font-size:13px; color:var(--muted); flex:1; text-align:right;">
-        Aguardando arquivo...
+  <!-- Configuração da Fonte de Dados -->
+  <div class="card config-card" id="config-panel">
+    <div class="config-title">Conectar Arquivo CSV (Google Drive)</div>
+    <p class="config-desc">
+      Cole o <strong>link de compartilhamento</strong> (ou ID) do arquivo CSV no Google Drive — ou a URL do seu Web App do Google Apps Script. O endereço ficará salvo neste navegador e será atualizado automaticamente a cada <strong>1 minuto</strong>.
+    </p>
+    <div class="input-row">
+      <input
+        type="text"
+        id="drive-url-input"
+        class="url-input"
+        placeholder="https://drive.google.com/file/d/AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA/view?usp=sharing"
+      >
+      <button class="btn-primary" id="btn-connect">Conectar e Salvar</button>
+    </div>
+
+    <div class="divider">ou teste com arquivo local</div>
+
+    <label class="file-btn" for="csv-input">
+      📂 Abrir CSV do computador / celular (sem atualização automática)
+    </label>
+    <input type="file" id="csv-input" accept=".csv,text/csv,*/*">
+
+    <div class="error-banner" id="error-banner"></div>
+  </div>
+
+  <!-- Dashboard Principal -->
+  <div class="dashboard" id="dashboard">
+    <div class="kpi-grid">
+      <div class="kpi-card temp">
+        <div class="kpi-label">Temperatura</div>
+        <div class="kpi-value" style="color:var(--temp)"><span id="v-temp">—</span><span class="kpi-unit">°C</span></div>
+        <div class="kpi-sub" id="sub-temp">Mín — / Máx —</div>
+      </div>
+
+      <div class="kpi-card umid">
+        <div class="kpi-label">Umidade Relativa</div>
+        <div class="kpi-value" style="color:var(--umid)"><span id="v-umid">—</span><span class="kpi-unit">%</span></div>
+        <div class="kpi-sub" id="sub-umid">Mín — / Máx —</div>
+      </div>
+
+      <div class="kpi-card dew">
+        <div class="kpi-label">Ponto de Orvalho</div>
+        <div class="kpi-value" style="color:var(--dew)"><span id="v-dew">—</span><span class="kpi-unit">°C</span></div>
+        <div class="kpi-sub">Estimado (Magnus)</div>
+      </div>
+
+      <div class="kpi-card rain">
+        <div class="kpi-label">Chuva Acumulada</div>
+        <div class="kpi-value" style="color:var(--rain)"><span id="v-precip">—</span><span class="kpi-unit">mm</span></div>
+        <div class="kpi-sub" id="sub-last-time">Última leitura: —</div>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Temperatura e Umidade (Média Horária)</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Precipitação Acumulada (Horária)</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
       </div>
     </div>
   </div>
 
-  <div class="dashboard-row" id="dashboard-main" style="display:none">
-    <div class="card">
-      <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
-    </div>
-
-    <div class="card center-metrics">
-      <div class="metric"><div class="metric-label">Temperatura atual</div><div class="metric-value temp" style="color:#d36956"><span id="v-temp">—</span><small class="metric-unit">°C</small></div></div>
-      <div class="metric"><div class="metric-label">Umidade atual</div><div class="metric-value umid" style="color:#56a7d3"><span id="v-umid">—</span><small class="metric-unit">%</small></div></div>
-      <div class="metric"><div class="metric-label">Ponto de orvalho atual</div><div class="metric-value" style="color:#56d364"><span id="v-dew">—</span><small class="metric-unit">°C</small></div></div>
-      <div class="metric"><div class="metric-label">Chuva acumulada do dia</div><div class="metric-value precip" style="color:#56a7d3"><span id="v-precip">—</span><small class="metric-unit">mm</small></div></div>
-    </div>
-
-    <div class="card">
-      <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
-    </div>
-  </div>
-
-  <div class="update-row" id="update-row" style="display:none">
-    Desenvolvido por Cleber Assis dos Santos
-  </div>
+  <footer>
+    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando dados</span>
+  </footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-let chartTU = null, chartP = null, lastRawData = [];
+const STORAGE_KEY = 'simuc_drive_csv_url';
+const REFRESH_SECONDS = 60;
+
+let chartTU = null;
+let chartP = null;
+let refreshTimer = null;
+let countdownTimer = null;
+let secondsLeft = REFRESH_SECONDS;
+let currentSourceUrl = '';
+
+// Converte link ou ID do Google Drive para URL direta de download CSV
+function normalizeDriveUrl(input) {
+  const raw = input.trim();
+  if (!raw) return '';
+
+  // Caso seja uma URL do Google Apps Script ou já seja um link de exportação direta
+  if (raw.includes('script.google.com') || raw.includes('export?format=csv') || raw.includes('uc?export=download')) {
+    return raw;
+  }
+
+  // Extrai ID de links do tipo /file/d/ID/... ou ?id=ID
+  const fileMatch = raw.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
+  if (fileMatch) {
+    return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
+  }
+
+  const idMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+  if (idMatch) {
+    return `https://drive.google.com/uc?export=download&id=${idMatch[1]}`;
+  }
+
+  // Se o usuário colou apenas o ID puro
+  if (/^[a-zA-Z0-9_-]{20,}$/.test(raw)) {
+    return `https://drive.google.com/uc?export=download&id=${raw}`;
+  }
+
+  return raw;
+}
+
+function setStatus(state, text) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'brand-badge';
+  if (state === 'offline') dot.classList.add('offline');
+  if (state === 'loading') dot.classList.add('loading');
+  if (text) document.getElementById('last-sync').textContent = text;
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
 
 function parseCSV(text) {
-  const lines = text.trim().split('\n');
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
   if (lines.length < 2) return [];
-  
-  const header = lines[0].toLowerCase().split(',').map(h => h.trim());
+
+  const header = lines[0].toLowerCase().split(',').map(h => h.trim().replace(/^"|"$/g, ''));
   const col = {
     date: header.indexOf('data'),
     time: header.indexOf('hora'),
@@ -145,111 +542,152 @@ function parseCSV(text) {
     rain: header.indexOf('chuva_mm')
   };
 
+  if (col.date === -1 || col.time === -1 || col.temp === -1 || col.umid === -1) {
+    return [];
+  }
+
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
-    const c = lines[i].split(',').map(v => v.trim());
+    const c = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
     if (c.length < 4) continue;
-    try {
-      let datePart = c[col.date];
-      if(datePart.includes('/')) {
-         const parts = datePart.split('/');
-         if(parts[0].length === 4) datePart = `${parts[0]}-${parts[1]}-${parts[2]}`;
-         else datePart = `${parts[2]}-${parts[1]}-${parts[0]}`;
-      }
-      
-      const ts = new Date(`${datePart}T${c[col.time]}`).getTime();
-      if (isNaN(ts)) continue;
-      
-      rows.push({
-        ts,
-        T: parseFloat(c[col.temp]),
-        RH: parseFloat(c[col.umid]),
-        P: parseFloat(c[col.rain]) || 0
-      });
-    } catch (e) {}
+
+    let datePart = c[col.date];
+    if (datePart.includes('/')) {
+      const parts = datePart.split('/');
+      datePart = parts[0].length === 4
+        ? `${parts[0]}-${parts[1]}-${parts[2]}`
+        : `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+
+    const ts = new Date(`${datePart}T${c[col.time]}`).getTime();
+    const T = parseFloat(c[col.temp]);
+    const RH = parseFloat(c[col.umid]);
+    const P = col.rain !== -1 ? (parseFloat(c[col.rain]) || 0) : 0;
+
+    if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
+    rows.push({ ts, T, RH, P, timeStr: c[col.time] });
   }
-  return rows;
+
+  return rows.sort((a, b) => a.ts - b.ts);
 }
 
 function processHourlyData(rawData) {
   const hourlyMap = new Map();
   rawData.forEach(d => {
     const date = new Date(d.ts);
-    const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}-${date.getHours()}`;
+    const key = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}-${date.getHours()}`;
     if (!hourlyMap.has(key)) {
-      hourlyMap.set(key, { label: `${date.getHours()}h`, tSum: 0, uSum: 0, pSum: 0, count: 0, sortKey: date.getTime() });
+      hourlyMap.set(key, {
+        label: `${String(date.getHours()).padStart(2, '0')}h`,
+        tSum: 0, uSum: 0, pSum: 0, count: 0,
+        sortKey: new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours()).getTime()
+      });
     }
     const entry = hourlyMap.get(key);
-    entry.tSum += d.T; entry.uSum += d.RH; entry.pSum += d.P; entry.count++;
+    entry.tSum += d.T;
+    entry.uSum += d.RH;
+    entry.pSum += d.P;
+    entry.count++;
   });
-  return Array.from(hourlyMap.values()).sort((a, b) => a.sortKey - b.sortKey)
+
+  return Array.from(hourlyMap.values())
+    .sort((a, b) => a.sortKey - b.sortKey)
     .map(h => ({
-      label: h.label, 
-      tempAvg: h.tSum / h.count, 
-      umidAvg: h.uSum / h.count, 
+      label: h.label,
+      tempAvg: h.tSum / h.count,
+      umidAvg: h.uSum / h.count,
       precipSum: h.pSum
     }));
 }
 
-function render() {
-  if (!lastRawData.length) return;
-  
-  const latest = lastRawData[lastRawData.length - 1];
-  const hourlyData = processHourlyData(lastRawData);
-  const totalRain = lastRawData.reduce((s, d) => s + d.P, 0);
+function calcDewPoint(T, RH) {
+  const a = 17.625, b = 243.04;
+  const gamma = Math.log(Math.max(RH, 1) / 100) + (a * T) / (b + T);
+  return (b * gamma) / (a - gamma);
+}
+
+function render(data, sourceLabel = 'Google Drive') {
+  if (!data.length) return;
+
+  const latest = data[data.length - 1];
+  const hourly = processHourlyData(data);
+  const totalRain = data.reduce((s, d) => s + d.P, 0);
+
+  const temps = data.map(d => d.T);
+  const umids = data.map(d => d.RH);
 
   document.getElementById('v-temp').textContent = latest.T.toFixed(1);
-  document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
-  document.getElementById('v-precip').textContent = totalRain.toFixed(2);
-  
-  const dew = latest.T - ((100 - latest.RH) / 5);
-  document.getElementById('v-dew').textContent = dew.toFixed(1);
+  document.getElementById('sub-temp').textContent = `Mín ${Math.min(...temps).toFixed(1)}° / Máx ${Math.max(...temps).toFixed(1)}°`;
 
-  updateCharts(hourlyData);
-  
-  document.getElementById('file-card').style.display = 'none';
-  document.getElementById('dashboard-main').style.display = 'flex';
-  document.getElementById('update-row').style.display = 'block';
+  document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
+  document.getElementById('sub-umid').textContent = `Mín ${Math.min(...umids).toFixed(0)}% / Máx ${Math.max(...umids).toFixed(0)}%`;
+
+  document.getElementById('v-dew').textContent = calcDewPoint(latest.T, latest.RH).toFixed(1);
+  document.getElementById('v-precip').textContent = totalRain.toFixed(2);
+  document.getElementById('sub-last-time').textContent = `Última leitura: ${latest.timeStr.slice(0, 5)}`;
+
+  updateCharts(hourly);
+
+  document.getElementById('dashboard').style.display = 'flex';
+  const now = new Date().toLocaleTimeString('pt-BR');
+  setStatus('online', `Atualizado às ${now} (${sourceLabel})`);
 }
 
 function updateCharts(hourly) {
   const labels = hourly.map(h => h.label);
-  const legendHidden = { display: false };
 
   if (chartTU) chartTU.destroy();
-  
   chartTU = new Chart(document.getElementById('chart-tu'), {
     type: 'line',
     data: {
       labels,
       datasets: [
-        { label: 'Temperatura (°C)', data: hourly.map(h => h.tempAvg), borderColor: '#ff7b72', backgroundColor: '#ff7b72', tension: 0.3, yAxisID: 'y' },
-        { label: 'Umidade (%)', data: hourly.map(h => h.umidAvg), borderColor: '#79c0ff', backgroundColor: '#79c0ff', tension: 0.3, yAxisID: 'y2' }
+        {
+          label: 'Temperatura (°C)',
+          data: hourly.map(h => Number(h.tempAvg.toFixed(1))),
+          borderColor: '#ff6b6b',
+          backgroundColor: 'rgba(255,107,107,0.12)',
+          borderWidth: 2,
+          pointRadius: 2.5,
+          tension: 0.35,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Umidade (%)',
+          data: hourly.map(h => Number(h.umidAvg.toFixed(0))),
+          borderColor: '#4dabf7',
+          backgroundColor: 'rgba(77,171,247,0.12)',
+          borderWidth: 2,
+          pointRadius: 2.5,
+          tension: 0.35,
+          yAxisID: 'y2'
+        }
       ]
     },
-    options: { 
-      responsive: true, 
-      maintainAspectRatio: false, 
-      plugins: { legend: legendHidden },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          labels: { color: '#8b9bb4', boxWidth: 12, font: { family: 'IBM Plex Sans', size: 11 } }
+        }
+      },
       scales: {
-        y: { 
+        x: {
+          ticks: { color: '#8b9bb4', font: { size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
           position: 'left',
-          title: { display: true, text: 'Temperatura (°C)', color: '#ff7b72' },
-          ticks: { 
-            color: '#ff7b72',
-            stepSize: 1, // Escala de 1 em 1
-            callback: function(value) { return value.toFixed(0); }
-          },
+          title: { display: true, text: '°C', color: '#ff6b6b' },
+          ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) },
           grid: { color: 'rgba(255,255,255,0.05)' }
         },
-        y2: { 
+        y2: {
           position: 'right',
-          title: { display: true, text: 'Umidade (%)', color: '#79c0ff' },
-          ticks: { 
-            color: '#79c0ff',
-            stepSize: 5, // Escala de 5 em 5
-            callback: function(value) { return value.toFixed(0); }
-          },
+          title: { display: true, text: '%', color: '#4dabf7' },
+          ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) },
           grid: { drawOnChartArea: false }
         }
       }
@@ -259,19 +697,28 @@ function updateCharts(hourly) {
   if (chartP) chartP.destroy();
   chartP = new Chart(document.getElementById('chart-precip'), {
     type: 'bar',
-    data: { 
-      labels, 
-      datasets: [{ label: 'Chuva (mm)', data: hourly.map(h => h.precipSum), backgroundColor: '#58a6ff' }] 
+    data: {
+      labels,
+      datasets: [{
+        label: 'Chuva (mm)',
+        data: hourly.map(h => Number(h.precipSum.toFixed(2))),
+        backgroundColor: 'rgba(51,154,240,0.85)',
+        borderRadius: 6
+      }]
     },
-    options: { 
-      responsive: true, 
-      maintainAspectRatio: false, 
-      plugins: { legend: legendHidden }, 
-      scales: { 
-        y: { 
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          ticks: { color: '#8b9bb4', font: { size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
           beginAtZero: true,
-          title: { display: true, text: 'Precipitação (mm)', color: '#58a6ff' },
-          ticks: { color: '#58a6ff' },
+          title: { display: true, text: 'mm', color: '#4dabf7' },
+          ticks: { color: '#4dabf7' },
           grid: { color: 'rgba(255,255,255,0.05)' }
         }
       }
@@ -279,26 +726,115 @@ function updateCharts(hourly) {
   });
 }
 
+async function fetchFromDrive(url) {
+  if (!url) return;
+  showError('');
+  setStatus('loading', 'Sincronizando dados...');
+
+  try {
+    // Adiciona timestamp para evitar cache do navegador/CDN
+    const sep = url.includes('?') ? '&' : '?';
+    const bustUrl = `${url}${sep}_t=${Date.now()}`;
+
+    const res = await fetch(bustUrl, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const text = await res.text();
+    const data = parseCSV(text);
+
+    if (!data.length) {
+      throw new Error('CSV vazio ou cabeçalho incompatível (esperado: data, hora, temperatura, umidade, chuva_mm).');
+    }
+
+    render(data, 'Google Drive');
+    document.getElementById('config-panel').style.display = 'none';
+    document.getElementById('timer-pill').style.display = 'flex';
+    document.getElementById('btn-refresh').style.display = 'inline-block';
+  } catch (err) {
+    setStatus('offline', 'Erro ao sincronizar');
+    showError(
+      'Não foi possível ler o arquivo automaticamente. Verifique se ele está compartilhado como "Qualquer pessoa com o link" (ou use uma URL do Google Apps Script para evitar bloqueio CORS). Detalhe: ' + err.message
+    );
+    document.getElementById('config-panel').style.display = 'flex';
+  }
+}
+
+function startAutoRefresh(url) {
+  clearInterval(refreshTimer);
+  clearInterval(countdownTimer);
+
+  currentSourceUrl = url;
+  secondsLeft = REFRESH_SECONDS;
+  document.getElementById('countdown').textContent = `${secondsLeft}s`;
+
+  fetchFromDrive(url);
+
+  countdownTimer = setInterval(() => {
+    secondsLeft--;
+    if (secondsLeft <= 0) secondsLeft = REFRESH_SECONDS;
+    document.getElementById('countdown').textContent = `${secondsLeft}s`;
+  }, 1000);
+
+  refreshTimer = setInterval(() => {
+    fetchFromDrive(currentSourceUrl);
+  }, REFRESH_SECONDS * 1000);
+}
+
+// Eventos
+document.getElementById('btn-connect').addEventListener('click', () => {
+  const raw = document.getElementById('drive-url-input').value.trim();
+  const normalized = normalizeDriveUrl(raw);
+  if (!normalized) {
+    showError('Cole um link ou ID válido do Google Drive.');
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, normalized);
+  startAutoRefresh(normalized);
+});
+
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  if (currentSourceUrl) {
+    secondsLeft = REFRESH_SECONDS;
+    fetchFromDrive(currentSourceUrl);
+  }
+});
+
+document.getElementById('btn-config').addEventListener('click', () => {
+  const panel = document.getElementById('config-panel');
+  panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+});
+
 document.getElementById('csv-input').addEventListener('change', e => {
   const files = e.target.files;
   if (!files.length) return;
 
-  const promises = Array.from(files).map(f => f.text());
-  Promise.all(promises).then(texts => {
-    let allData = [];
-    texts.forEach(t => allData = allData.concat(parseCSV(t)));
-    allData.sort((a,b) => a.ts - b.ts);
+  Promise.all(Array.from(files).map(f => f.text()))
+    .then(texts => {
+      let allData = [];
+      texts.forEach(t => allData = allData.concat(parseCSV(t)));
+      allData.sort((a, b) => a.ts - b.ts);
+      if (allData.length) {
+        clearInterval(refreshTimer);
+        clearInterval(countdownTimer);
+        document.getElementById('timer-pill').style.display = 'none';
+        document.getElementById('btn-refresh').style.display = 'none';
+        document.getElementById('config-panel').style.display = 'none';
+        showError('');
+        render(allData, 'Arquivo local');
+      } else {
+        showError('Erro: Não foi possível ler dados válidos do arquivo selecionado.');
+      }
+    })
+    .catch(() => showError('Erro ao ler o arquivo local.'));
+});
 
-    if(allData.length > 0) {
-      lastRawData = allData;
-      document.getElementById('station-name').textContent = files[0].name;
-      render();
-    } else {
-      alert("Erro: Não foi possível ler dados válidos.");
-    }
-  }).catch(() => {
-    alert("Erro ao ler o arquivo.");
-  });
+// Ao abrir a página, carrega automaticamente o caminho salvo
+window.addEventListener('DOMContentLoaded', () => {
+  const savedUrl = localStorage.getItem(STORAGE_KEY);
+  if (savedUrl) {
+    document.getElementById('drive-url-input').value = savedUrl;
+    startAutoRefresh(savedUrl);
+  }
 });
 </script>
 </body>
