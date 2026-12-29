@@ -259,6 +259,8 @@ const STORE_NAME = 'handles';
 const HANDLE_KEY = 'last_csv_handle';
 const CACHE_KEY = 'simuc_last_csv_cache_v1';
 const REFRESH_SECONDS = 60;
+// Celular: os dados vêm do Apps Script (app da Web)
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA/exec';
 
 let chartTU = null, chartP = null;
 let currentHandle = null;
@@ -502,6 +504,39 @@ function startPolling(handle) {
   }, REFRESH_SECONDS * 1000);
 }
 
+/* --- Celular: leitura pelo Apps Script --- */
+async function readFromScript() {
+  setStatus('loading', 'Buscando dados no Drive...');
+  try {
+    const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const data = parseCSV(text);
+    if (!data.length) throw new Error(`a resposta não é o CSV esperado. Início: ${text.slice(0, 120)}`);
+    saveCache('Dados do Drive', text);
+    showError('');
+    render(data, 'Dados do Drive', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`);
+  } catch (err) {
+    setStatus('offline', 'Erro ao buscar dados');
+    showError(`Apps Script: ${err.message}`);
+  }
+}
+
+function startRemote() {
+  clearInterval(refreshTimer);
+  clearInterval(countdownTimer);
+  secondsLeft = REFRESH_SECONDS;
+  document.getElementById('countdown').textContent = `${secondsLeft}s`;
+  document.getElementById('timer-pill').style.display = 'flex';
+  document.getElementById('btn-refresh').style.display = 'inline-block';
+  readFromScript();
+  countdownTimer = setInterval(() => {
+    secondsLeft = secondsLeft <= 1 ? REFRESH_SECONDS : secondsLeft - 1;
+    document.getElementById('countdown').textContent = `${secondsLeft}s`;
+  }, 1000);
+  refreshTimer = setInterval(readFromScript, REFRESH_SECONDS * 1000);
+}
+
 async function openFilePicker() {
   showError('');
   if (!isMobileDevice() && window.showOpenFilePicker) {
@@ -529,6 +564,8 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
   if (currentHandle) {
     secondsLeft = REFRESH_SECONDS;
     readFromHandle(currentHandle).catch(() => {});
+  } else if (isMobileDevice()) {
+    startRemote();
   }
 });
 
@@ -565,6 +602,8 @@ document.addEventListener('visibilitychange', () => {
   if (currentHandle) {
     secondsLeft = REFRESH_SECONDS;
     readFromHandle(currentHandle).catch(() => {});
+  } else if (isMobileDevice()) {
+    startRemote();
   } else {
     const cached = loadCache();
     if (cached && cached.csv) {
@@ -579,14 +618,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     const data = parseCSV(cached.csv);
     if (data.length) {
       render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
-      if (isMobileDevice()) {
-        setMobileCacheMode(cached.fileName, cached.savedAt);
-        return;
-      }
     }
   }
 
-  if (isMobileDevice()) return;
+  if (isMobileDevice()) {
+    startRemote();
+    return;
+  }
 
   const handle = await loadHandle();
   if (!handle) return;
