@@ -135,6 +135,17 @@
     font-size: 13px; display: none;
   }
 
+  .diag-bar {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 12px;
+    word-break: break-all;
+  }
+
   .dashboard { display: none; flex-direction: column; gap: 16px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 
@@ -213,6 +224,8 @@
   </div>
 
   <div class="dashboard" id="dashboard">
+    <div class="diag-bar" id="file-meta">Aguardando leitura...</div>
+
     <div class="kpi-grid">
       <div class="kpi-card temp">
         <div class="kpi-label">Temperatura</div>
@@ -258,12 +271,12 @@
 const DB_NAME = 'simuc_file_memory';
 const STORE_NAME = 'handles';
 const HANDLE_KEY = 'last_csv_handle';
-const CACHE_KEY = 'simuc_last_csv_cache_v2';
+const CACHE_KEY = 'simuc_last_csv_cache_v3';
 const REFRESH_SECONDS = 60;
 
 let chartTU = null, chartP = null;
 let currentHandle = null;
-let lastSignature = null;
+let lastMetaKey = null;
 let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
 
@@ -304,9 +317,9 @@ async function loadHandle() {
 }
 
 function clearBrowserData() {
-  lastSignature = null;
   try {
     localStorage.removeItem(CACHE_KEY);
+    localStorage.removeItem('simuc_last_csv_cache_v2');
     localStorage.removeItem('simuc_last_csv_cache_v1');
     sessionStorage.clear();
   } catch (_) {}
@@ -314,23 +327,13 @@ function clearBrowserData() {
   if (chartP) { chartP.destroy(); chartP = null; }
 }
 
-function computeSignature(text, meta = {}) {
-  let h = 2166136261;
-  const sample = text.length > 4000 ? text.slice(0, 1000) + text.slice(-3000) : text;
-  for (let i = 0; i < sample.length; i++) {
-    h ^= sample.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return `${meta.size ?? text.length}:${meta.lastModified ?? 0}:${(h >>> 0).toString(16)}`;
-}
-
-function saveCache(fileName, rawCsvText, signature) {
+function saveCache(fileName, rawCsvText, meta) {
   try {
     localStorage.removeItem(CACHE_KEY);
     localStorage.setItem(CACHE_KEY, JSON.stringify({
       fileName,
       csv: rawCsvText,
-      signature,
+      meta,
       savedAt: new Date().toLocaleTimeString('pt-BR')
     }));
   } catch (_) {}
@@ -346,14 +349,18 @@ function loadCache() {
 }
 
 function readFileTextFresh(file) {
-  if (typeof file.arrayBuffer === 'function') {
-    return file.arrayBuffer().then(buf => new TextDecoder('utf-8', { fatal: false }).decode(buf));
-  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onload = () => {
+      const buf = reader.result;
+      if (buf instanceof ArrayBuffer) {
+        resolve(new TextDecoder('utf-8', { fatal: false }).decode(buf));
+      } else {
+        resolve(String(buf || ''));
+      }
+    };
     reader.onerror = () => reject(reader.error || new Error('Falha ao ler arquivo'));
-    reader.readAsText(file, 'utf-8');
+    reader.readAsArrayBuffer(file);
   });
 }
 
@@ -378,7 +385,8 @@ function detectDelimiter(headerLine) {
 
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
-  if (lines.length < 2) return [];
+  if (lines.length < 2) return { rows: [], lastRawLine: '' };
+  const lastRawLine = lines[lines.length - 1];
   const delim = detectDelimiter(lines[0]);
   const header = lines[0].replace(/^\uFEFF/, '').toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
   const col = {
@@ -388,7 +396,7 @@ function parseCSV(text) {
     umid: header.indexOf('umidade'),
     rain: header.indexOf('chuva_mm')
   };
-  if (col.date === -1 || col.time === -1 || col.temp === -1 || col.umid === -1) return [];
+  if (col.date === -1 || col.time === -1 || col.temp === -1 || col.umid === -1) return { rows: [], lastRawLine };
 
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
@@ -406,7 +414,7 @@ function parseCSV(text) {
     if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
     rows.push({ ts, T, RH, P, timeStr: c[col.time] });
   }
-  return rows.sort((a, b) => a.ts - b.ts);
+  return { rows: rows.sort((a, b) => a.ts - b.ts), lastRawLine };
 }
 
 function processHourly(raw) {
@@ -435,12 +443,18 @@ function dewPoint(T, RH) {
   return (b * g) / (a - g);
 }
 
-function render(data, fileName, note) {
+function render(parsed, fileName, note, meta = {}) {
+  const data = parsed.rows || [];
   if (!data.length) return;
   const latest = data[data.length - 1];
   const hourly = processHourly(data);
   const temps = data.map(d => d.T);
   const umids = data.map(d => d.RH);
+
+  const modStr = meta.lastModified ? new Date(meta.lastModified).toLocaleString('pt-BR') : 'n/d';
+  const sizeStr = meta.size != null ? `${meta.size} B` : 'n/d';
+  document.getElementById('file-meta').textContent =
+    `Arquivo: ${sizeStr} | Modif: ${modStr} | Última linha: ${parsed.lastRawLine}`;
 
   document.getElementById('v-temp').textContent = latest.T.toFixed(1);
   document.getElementById('sub-temp').textContent = `Mín ${Math.min(...temps).toFixed(1)}° / Máx ${Math.max(...temps).toFixed(1)}°`;
@@ -495,12 +509,11 @@ async function readFromHandle(handle) {
   setStatus('loading', `Lendo ${handle.name}...`);
   const file = await handle.getFile();
   const text = await readFileTextFresh(file);
-  const data = parseCSV(text);
-  if (!data.length) throw new Error('CSV inválido ou vazio.');
-  const sig = computeSignature(text, file);
-  lastSignature = sig;
-  saveCache(file.name, text, sig);
-  render(data, file.name, `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`);
+  const parsed = parseCSV(text);
+  if (!parsed.rows.length) throw new Error('CSV inválido ou vazio.');
+  const meta = { size: file.size, lastModified: file.lastModified };
+  saveCache(file.name, text, meta);
+  render(parsed, file.name, `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`, meta);
   document.getElementById('perm-notice').style.display = 'none';
   document.getElementById('timer-pill').style.display = 'flex';
   document.getElementById('btn-refresh').style.display = 'inline-block';
@@ -552,20 +565,28 @@ async function handleMobileFileChange(e) {
 
   try {
     const text = await readFileTextFresh(f);
-    const data = parseCSV(text);
-    if (!data.length) {
+    const parsed = parseCSV(text);
+    if (!parsed.rows.length) {
       setStatus('offline', 'CSV inválido');
       return showError(`Arquivo "${f.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
     }
 
-    const sig = computeSignature(text, f);
-    lastSignature = sig;
-    showError('');
-    saveCache(f.name, text, sig);
+    const meta = { size: f.size, lastModified: f.lastModified, lastRawLine: parsed.lastRawLine };
+    const metaKey = `${f.name}|${f.size}|${f.lastModified}|${parsed.lastRawLine}`;
+    const sameAsLast = lastMetaKey && lastMetaKey === metaKey;
+    lastMetaKey = metaKey;
+
+    showError(
+      sameAsLast
+        ? 'Atenção: o Android devolveu o mesmo tamanho, data de modificação e última linha de antes. Se o CSV já foi atualizado no Drive, baixe uma nova cópia (ou renomeie) para forçar o celular a soltar o cache.'
+        : ''
+    );
+
+    saveCache(f.name, text, meta);
 
     const hora = new Date().toLocaleTimeString('pt-BR');
-    const latestTime = data[data.length - 1].timeStr.slice(0, 5);
-    render(data, f.name, `Lido às ${hora} • ${data.length} reg. (últ. ${latestTime})`);
+    const latestTime = parsed.rows[parsed.rows.length - 1].timeStr.slice(0, 5);
+    render(parsed, f.name, `Lido às ${hora} • ${parsed.rows.length} reg. (últ. ${latestTime})`, meta);
   } catch (err) {
     setStatus('offline', 'Erro ao ler CSV');
     showError('Não foi possível ler o arquivo no celular: ' + err.message);
@@ -620,10 +641,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const cached = loadCache();
   if (cached && cached.csv) {
-    const data = parseCSV(cached.csv);
-    if (data.length) {
-      lastSignature = cached.signature || computeSignature(cached.csv);
-      render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
+    const parsed = parseCSV(cached.csv);
+    if (parsed.rows.length) {
+      render(parsed, cached.fileName, `Restaurado do cache (${cached.savedAt})`, cached.meta || {});
     }
   }
 
