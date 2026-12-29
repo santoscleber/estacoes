@@ -217,7 +217,7 @@
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione o CSV da estação</div>
     <p class="picker-desc">
-      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao escolher o CSV, os dados antigos do navegador são apagados e o arquivo é lido novamente.
+      No computador, o navegador lembra o arquivo e atualiza a cada 1 minuto. No celular, ao escolher o CSV, os dados antigos do navegador são substituídos após a leitura do arquivo.
     </p>
     <button class="btn-open" id="btn-open-main">📂 Selecionar Arquivo CSV</button>
     <div id="file-input-host"></div>
@@ -323,13 +323,11 @@ function clearBrowserData() {
     localStorage.removeItem('simuc_last_csv_cache_v1');
     sessionStorage.clear();
   } catch (_) {}
-  if (chartTU) { chartTU.destroy(); chartTU = null; }
-  if (chartP) { chartP.destroy(); chartP = null; }
 }
 
 function saveCache(fileName, rawCsvText, meta) {
   try {
-    localStorage.removeItem(CACHE_KEY);
+    clearBrowserData();
     localStorage.setItem(CACHE_KEY, JSON.stringify({
       fileName,
       csv: rawCsvText,
@@ -348,7 +346,7 @@ function loadCache() {
   }
 }
 
-function readFileTextFresh(file) {
+function readViaFileReaderBuffer(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -362,6 +360,17 @@ function readFileTextFresh(file) {
     reader.onerror = () => reject(reader.error || new Error('Falha ao ler arquivo'));
     reader.readAsArrayBuffer(file);
   });
+}
+
+async function readFileTextFresh(file) {
+  try {
+    return await readViaFileReaderBuffer(file);
+  } catch (err) {
+    if (typeof file.text === 'function') {
+      return await file.text();
+    }
+    throw err;
+  }
 }
 
 function setStatus(state, text) {
@@ -560,7 +569,6 @@ async function handleMobileFileChange(e) {
   files.sort((a, b) => b.name.localeCompare(a.name));
   const f = files[0];
 
-  clearBrowserData();
   setStatus('loading', `Lendo ${f.name}...`);
 
   try {
@@ -578,7 +586,7 @@ async function handleMobileFileChange(e) {
 
     showError(
       sameAsLast
-        ? 'Atenção: o Android devolveu o mesmo tamanho, data de modificação e última linha de antes. Se o CSV já foi atualizado no Drive, baixe uma nova cópia (ou renomeie) para forçar o celular a soltar o cache.'
+        ? 'Atenção: o Android devolveu o mesmo tamanho, data de modificação e última linha de antes. Baixe uma cópia nova do Drive para Downloads antes de selecionar.'
         : ''
     );
 
@@ -589,7 +597,10 @@ async function handleMobileFileChange(e) {
     render(parsed, f.name, `Lido às ${hora} • ${parsed.rows.length} reg. (últ. ${latestTime})`, meta);
   } catch (err) {
     setStatus('offline', 'Erro ao ler CSV');
-    showError('Não foi possível ler o arquivo no celular: ' + err.message);
+    showError(
+      'Não foi possível ler o arquivo no celular: ' + err.message +
+      ' — Dica: no app Drive, toque em "Fazer download" ou abra direto da pasta Downloads.'
+    );
   }
 }
 
@@ -608,7 +619,6 @@ async function openFilePicker() {
       if (e.name === 'AbortError') return;
     }
   }
-  clearBrowserData();
   const input = mountFreshMobileInput();
   input.click();
 }
