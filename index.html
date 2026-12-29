@@ -503,12 +503,14 @@ function startPolling(handle) {
 
 async function openFilePicker() {
   showError('');
-  if (!isMobileDevice() && window.showOpenFilePicker) {
+  if (window.showOpenFilePicker) {
     try {
-      const [handle] = await window.showOpenFilePicker({
+      // No celular, sem filtro de tipo: evita que o CSV apareça bloqueado no seletor
+      const options = isMobileDevice() ? { multiple: false } : {
         types: [{ description: 'Arquivos CSV', accept: { 'text/csv': ['.csv'], 'text/plain': ['.csv', '.txt'] } }],
         multiple: false
-      });
+      };
+      const [handle] = await window.showOpenFilePicker(options);
       await saveHandle(handle);
       startPolling(handle);
       return;
@@ -578,14 +580,14 @@ window.addEventListener('DOMContentLoaded', async () => {
     const data = parseCSV(cached.csv);
     if (data.length) {
       render(data, cached.fileName, `Restaurado do cache (${cached.savedAt})`);
-      if (isMobileDevice()) {
+      if (!window.showOpenFilePicker) {
         setMobileCacheMode(cached.fileName, cached.savedAt);
         return;
       }
     }
   }
 
-  if (isMobileDevice()) return;
+  if (!window.showOpenFilePicker) return;
 
   const handle = await loadHandle();
   if (!handle) return;
