@@ -35,7 +35,6 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Header */
   header {
     position: sticky;
     top: 0;
@@ -57,321 +56,121 @@
     flex-wrap: wrap;
   }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+  .brand { display: flex; align-items: center; gap: 10px; }
 
   .brand-badge {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--dew);
-    box-shadow: 0 0 10px var(--dew);
-    flex-shrink: 0;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--dew); box-shadow: 0 0 10px var(--dew); flex-shrink: 0;
   }
+  .brand-badge.offline { background: var(--temp); box-shadow: 0 0 10px var(--temp); }
+  .brand-badge.loading { background: #fcc419; box-shadow: 0 0 10px #fcc419; animation: pulse 1s infinite; }
 
-  .brand-badge.offline {
-    background: var(--temp);
-    box-shadow: 0 0 10px var(--temp);
-  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-  .brand-badge.loading {
-    background: #fcc419;
-    box-shadow: 0 0 10px #fcc419;
-    animation: pulse 1s infinite;
-  }
+  header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  header .subtitle { font-size: 11px; color: var(--muted); }
 
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.4; }
-  }
-
-  header h1 {
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-  }
-
-  header .subtitle {
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 400;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
   .status-pill {
     font-family: 'IBM Plex Mono', monospace;
-    font-size: 11px;
-    color: var(--muted);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    padding: 6px 10px;
-    border-radius: 999px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    font-size: 11px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 999px;
+    display: flex; align-items: center; gap: 6px;
   }
 
   .icon-btn {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 6px 10px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 10px; font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: background 0.15s;
   }
-
   .icon-btn:hover { background: var(--surface-hover); }
-  .icon-btn:active { transform: scale(0.97); }
 
-  /* Container */
   main {
-    max-width: 1120px;
-    margin: 0 auto;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    max-width: 1120px; margin: 0 auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 16px;
   }
 
   .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
   }
 
-  /* Painel de Configuração do Drive */
-  .config-card {
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
+  .config-card { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .config-title { font-size: 13px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.6px; }
+  .config-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
 
-  .config-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-  }
-
-  .config-desc {
-    font-size: 13px;
-    color: var(--muted);
-    line-height: 1.5;
-  }
-
-  .input-row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
+  .grid-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .input-row { display: flex; gap: 10px; flex-wrap: wrap; }
 
   .url-input {
-    flex: 1;
-    min-width: 240px;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 12px 14px;
-    border-radius: 10px;
-    font-size: 14px;
-    font-family: 'IBM Plex Sans', sans-serif;
-    outline: none;
-    transition: border-color 0.2s;
+    flex: 1; min-width: 180px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 12px 14px; border-radius: 10px;
+    font-size: 14px; outline: none;
   }
-
   .url-input:focus { border-color: var(--accent); }
 
   .btn-primary {
-    background: var(--accent);
-    color: #0b0f17;
-    border: none;
-    padding: 12px 20px;
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: opacity 0.15s;
+    background: var(--accent); color: #0b0f17; border: none;
+    padding: 12px 20px; border-radius: 10px; font-size: 14px;
+    font-weight: 700; cursor: pointer;
   }
 
-  .btn-primary:hover { opacity: 0.9; }
-
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 11px;
-    color: var(--muted);
-    text-transform: uppercase;
-  }
-
-  .divider::before, .divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--border);
-  }
+  .divider { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 
   .file-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: transparent;
-    padding: 10px 16px;
-    border-radius: 10px;
-    cursor: pointer;
-    font-size: 13px;
-    color: var(--muted);
-    border: 1px dashed var(--border);
-    font-weight: 500;
-    transition: border-color 0.2s, color 0.2s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    font-size: 13px; color: var(--muted); border: 1px dashed var(--border);
   }
-
-  .file-btn:hover { border-color: var(--accent); color: var(--text); }
   input[type=file] { display: none; }
 
   .error-banner {
     background: rgba(255, 107, 107, 0.12);
     border: 1px solid rgba(255, 107, 107, 0.35);
-    color: #ff9c9c;
-    padding: 10px 14px;
-    border-radius: 10px;
-    font-size: 13px;
-    display: none;
+    color: #ff9c9c; padding: 10px 14px; border-radius: 10px;
+    font-size: 13px; display: none;
   }
 
-  /* Dashboard Grid */
-  .dashboard {
-    display: none;
-    flex-direction: column;
-    gap: 16px;
-  }
-
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
-  }
+  .dashboard { display: none; flex-direction: column; gap: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 
   .kpi-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    position: relative;
-    overflow: hidden;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    display: flex; flex-direction: column; gap: 6px; position: relative;
   }
-
-  .kpi-card::before {
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-  }
-
+  .kpi-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
   .kpi-card.temp::before { background: var(--temp); }
   .kpi-card.umid::before { background: var(--umid); }
   .kpi-card.dew::before  { background: var(--dew); }
   .kpi-card.rain::before { background: var(--rain); }
 
-  .kpi-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
+  .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+  .kpi-value { font-family: 'IBM Plex Mono', monospace; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .kpi-unit { font-size: 14px; color: var(--muted); margin-left: 2px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
 
-  .kpi-value {
-    font-family: 'IBM Plex Mono', monospace;
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.1;
-  }
+  .charts-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .card-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+  .chart-wrap { position: relative; height: 290px; width: 100%; padding: 12px; }
 
-  .kpi-unit {
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--muted);
-    margin-left: 2px;
-  }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
 
-  .kpi-sub {
-    font-size: 11px;
-    color: var(--muted);
-    font-family: 'IBM Plex Mono', monospace;
-  }
-
-  .charts-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .card-header {
-    padding: 12px 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .card-title {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-  }
-
-  .chart-wrap {
-    position: relative;
-    height: 290px;
-    width: 100%;
-    padding: 12px;
-  }
-
-  footer {
-    text-align: center;
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 8px;
-  }
-
-  /* Responsividade */
   @media (min-width: 900px) {
-    .charts-grid {
-      grid-template-columns: 1.45fr 1fr;
-    }
+    .charts-grid { grid-template-columns: 1.45fr 1fr; }
     .chart-wrap { height: 320px; }
   }
-
   @media (max-width: 680px) {
-    .kpi-grid {
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
+    .grid-inputs { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .kpi-value { font-size: 26px; }
     .chart-wrap { height: 245px; }
-    .header-inner { justify-content: space-between; }
-    .status-pill { font-size: 10px; padding: 5px 8px; }
   }
 </style>
 </head>
@@ -383,7 +182,7 @@
       <span class="brand-badge offline" id="status-dot"></span>
       <div>
         <h1>SIMUC</h1>
-        <div class="subtitle">Sistema Integrado de Meteorologia e Mudanças Climáticas</div>
+        <div class="subtitle" id="active-file-label">Aguardando fonte...</div>
       </div>
     </div>
 
@@ -391,40 +190,40 @@
       <div class="status-pill" id="timer-pill" style="display:none">
         <span>⟳</span> <span id="countdown">60s</span>
       </div>
-      <button class="icon-btn" id="btn-refresh" style="display:none" title="Atualizar agora">Atualizar</button>
-      <button class="icon-btn" id="btn-config" title="Configurar fonte de dados">⚙ Fonte</button>
+      <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
+      <button class="icon-btn" id="btn-config">⚙ Fonte</button>
     </div>
   </div>
 </header>
 
 <main>
-  <!-- Configuração da Fonte de Dados -->
   <div class="card config-card" id="config-panel">
-    <div class="config-title">Conectar Arquivo CSV (Google Drive)</div>
+    <div class="config-title">Configuração Salva (Sem Alterar o Apps Script)</div>
     <p class="config-desc">
-      Cole o <strong>link de compartilhamento</strong> (ou ID) do arquivo CSV no Google Drive — ou a URL do seu Web App do Google Apps Script. O endereço ficará salvo neste navegador e será atualizado automaticamente a cada <strong>1 minuto</strong>.
+      Como seu Apps Script expõe apenas <code>doPost</code>, informe a estação (ex.: <code>unidade00</code>) e, se quiser leitura automática por link direto, o ID/URL do CSV atual no Drive. Tudo fica salvo no navegador para PC e celular.
     </p>
-    <div class="input-row">
-      <input
-        type="text"
-        id="drive-url-input"
-        class="url-input"
-        placeholder="https://drive.google.com/file/d/AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA/view?usp=sharing"
-      >
-      <button class="btn-primary" id="btn-connect">Conectar e Salvar</button>
+
+    <div class="grid-inputs">
+      <input type="text" id="station-input" class="url-input" value="unidade00" placeholder="Estação (ex: unidade00)">
+      <input type="text" id="folder-input" class="url-input" value="15Okgst-HVG1uGNGhiITM-HI1wM-ilnHL" placeholder="ID da pasta no Drive">
     </div>
 
-    <div class="divider">ou teste com arquivo local</div>
+    <div class="input-row">
+      <input type="text" id="gas-id-input" class="url-input" value="AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA" placeholder="ID/URL do Apps Script (referência)">
+      <input type="text" id="csv-link-input" class="url-input" placeholder="Opcional: Link ou ID do CSV (exportação direta)">
+    </div>
 
-    <label class="file-btn" for="csv-input">
-      📂 Abrir CSV do computador / celular (sem atualização automática)
-    </label>
-    <input type="file" id="csv-input" accept=".csv,text/csv,*/*">
+    <div class="input-row">
+      <button class="btn-primary" id="btn-connect">Salvar e Monitorar</button>
+    </div>
+
+    <div class="divider">ou abrir CSV do dia</div>
+    <label class="file-btn" for="csv-input">📂 Selecionar CSV (sempre pega o mais recente pela data no nome)</label>
+    <input type="file" id="csv-input" accept=".csv,text/csv,*/*" multiple>
 
     <div class="error-banner" id="error-banner"></div>
   </div>
 
-  <!-- Dashboard Principal -->
   <div class="dashboard" id="dashboard">
     <div class="kpi-grid">
       <div class="kpi-card temp">
@@ -432,19 +231,16 @@
         <div class="kpi-value" style="color:var(--temp)"><span id="v-temp">—</span><span class="kpi-unit">°C</span></div>
         <div class="kpi-sub" id="sub-temp">Mín — / Máx —</div>
       </div>
-
       <div class="kpi-card umid">
         <div class="kpi-label">Umidade Relativa</div>
         <div class="kpi-value" style="color:var(--umid)"><span id="v-umid">—</span><span class="kpi-unit">%</span></div>
         <div class="kpi-sub" id="sub-umid">Mín — / Máx —</div>
       </div>
-
       <div class="kpi-card dew">
         <div class="kpi-label">Ponto de Orvalho</div>
         <div class="kpi-value" style="color:var(--dew)"><span id="v-dew">—</span><span class="kpi-unit">°C</span></div>
         <div class="kpi-sub">Estimado (Magnus)</div>
       </div>
-
       <div class="kpi-card rain">
         <div class="kpi-label">Chuva Acumulada</div>
         <div class="kpi-value" style="color:var(--rain)"><span id="v-precip">—</span><span class="kpi-unit">mm</span></div>
@@ -454,16 +250,11 @@
 
     <div class="charts-grid">
       <div class="card">
-        <div class="card-header">
-          <span class="card-title">Temperatura e Umidade (Média Horária)</span>
-        </div>
+        <div class="card-header"><span class="card-title">Temperatura e Umidade (Média Horária)</span></div>
         <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
       </div>
-
       <div class="card">
-        <div class="card-header">
-          <span class="card-title">Precipitação Acumulada (Horária)</span>
-        </div>
+        <div class="card-header"><span class="card-title">Precipitação Acumulada (Horária)</span></div>
         <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
       </div>
     </div>
@@ -476,42 +267,29 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const STORAGE_KEY = 'simuc_drive_csv_url';
+const STORAGE_KEY = 'simuc_dopost_cfg_v1';
 const REFRESH_SECONDS = 60;
 
-let chartTU = null;
-let chartP = null;
-let refreshTimer = null;
-let countdownTimer = null;
+let chartTU = null, chartP = null;
+let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
-let currentSourceUrl = '';
+let currentCfg = null;
 
-// Converte link ou ID do Google Drive para URL direta de download CSV
-function normalizeDriveUrl(input) {
-  const raw = input.trim();
+function todayISO(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function normalizeCsvUrl(input) {
+  const raw = (input || '').trim();
   if (!raw) return '';
-
-  // Caso seja uma URL do Google Apps Script ou já seja um link de exportação direta
-  if (raw.includes('script.google.com') || raw.includes('export?format=csv') || raw.includes('uc?export=download')) {
-    return raw;
-  }
-
-  // Extrai ID de links do tipo /file/d/ID/... ou ?id=ID
-  const fileMatch = raw.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
-  if (fileMatch) {
-    return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
-  }
-
-  const idMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
-  if (idMatch) {
-    return `https://drive.google.com/uc?export=download&id=${idMatch[1]}`;
-  }
-
-  // Se o usuário colou apenas o ID puro
-  if (/^[a-zA-Z0-9_-]{20,}$/.test(raw)) {
-    return `https://drive.google.com/uc?export=download&id=${raw}`;
-  }
-
+  if (raw.includes('export?format=csv') || raw.includes('uc?export=download')) return raw;
+  const m = raw.match(/\/d\/([a-zA-Z0-9_-]{15,})/);
+  if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+  if (/^[a-zA-Z0-9_-]{20,}$/.test(raw)) return `https://drive.google.com/uc?export=download&id=${raw}`;
   return raw;
 }
 
@@ -532,7 +310,6 @@ function showError(msg) {
 function parseCSV(text) {
   const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
   if (lines.length < 2) return [];
-
   const header = lines[0].toLowerCase().split(',').map(h => h.trim().replace(/^"|"$/g, ''));
   const col = {
     date: header.indexOf('data'),
@@ -541,155 +318,94 @@ function parseCSV(text) {
     umid: header.indexOf('umidade'),
     rain: header.indexOf('chuva_mm')
   };
-
-  if (col.date === -1 || col.time === -1 || col.temp === -1 || col.umid === -1) {
-    return [];
-  }
+  if (col.date === -1 || col.time === -1 || col.temp === -1 || col.umid === -1) return [];
 
   const rows = [];
   for (let i = 1; i < lines.length; i++) {
     const c = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
     if (c.length < 4) continue;
-
     let datePart = c[col.date];
     if (datePart.includes('/')) {
-      const parts = datePart.split('/');
-      datePart = parts[0].length === 4
-        ? `${parts[0]}-${parts[1]}-${parts[2]}`
-        : `${parts[2]}-${parts[1]}-${parts[0]}`;
+      const p = datePart.split('/');
+      datePart = p[0].length === 4 ? `${p[0]}-${p[1]}-${p[2]}` : `${p[2]}-${p[1]}-${p[0]}`;
     }
-
     const ts = new Date(`${datePart}T${c[col.time]}`).getTime();
     const T = parseFloat(c[col.temp]);
     const RH = parseFloat(c[col.umid]);
     const P = col.rain !== -1 ? (parseFloat(c[col.rain]) || 0) : 0;
-
     if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
-    rows.push({ ts, T, RH, P, timeStr: c[col.time] });
+    rows.push({ ts, T, RH, P, timeStr: c[col.time], dateStr: datePart });
   }
-
   return rows.sort((a, b) => a.ts - b.ts);
 }
 
 function processHourlyData(rawData) {
-  const hourlyMap = new Map();
+  const map = new Map();
   rawData.forEach(d => {
-    const date = new Date(d.ts);
-    const key = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}-${date.getHours()}`;
-    if (!hourlyMap.has(key)) {
-      hourlyMap.set(key, {
-        label: `${String(date.getHours()).padStart(2, '0')}h`,
+    const dt = new Date(d.ts);
+    const key = `${dt.getFullYear()}-${dt.getMonth()+1}-${dt.getDate()}-${dt.getHours()}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        label: `${String(dt.getHours()).padStart(2,'0')}h`,
         tSum: 0, uSum: 0, pSum: 0, count: 0,
-        sortKey: new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours()).getTime()
+        sortKey: new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), dt.getHours()).getTime()
       });
     }
-    const entry = hourlyMap.get(key);
-    entry.tSum += d.T;
-    entry.uSum += d.RH;
-    entry.pSum += d.P;
-    entry.count++;
+    const e = map.get(key);
+    e.tSum += d.T; e.uSum += d.RH; e.pSum += d.P; e.count++;
   });
-
-  return Array.from(hourlyMap.values())
-    .sort((a, b) => a.sortKey - b.sortKey)
-    .map(h => ({
-      label: h.label,
-      tempAvg: h.tSum / h.count,
-      umidAvg: h.uSum / h.count,
-      precipSum: h.pSum
-    }));
+  return Array.from(map.values()).sort((a,b) => a.sortKey - b.sortKey).map(h => ({
+    label: h.label, tempAvg: h.tSum/h.count, umidAvg: h.uSum/h.count, precipSum: h.pSum
+  }));
 }
 
 function calcDewPoint(T, RH) {
   const a = 17.625, b = 243.04;
-  const gamma = Math.log(Math.max(RH, 1) / 100) + (a * T) / (b + T);
-  return (b * gamma) / (a - gamma);
+  const g = Math.log(Math.max(RH, 1) / 100) + (a * T) / (b + T);
+  return (b * g) / (a - g);
 }
 
-function render(data, sourceLabel = 'Google Drive') {
+function render(data, label) {
   if (!data.length) return;
-
   const latest = data[data.length - 1];
   const hourly = processHourlyData(data);
   const totalRain = data.reduce((s, d) => s + d.P, 0);
-
   const temps = data.map(d => d.T);
   const umids = data.map(d => d.RH);
 
   document.getElementById('v-temp').textContent = latest.T.toFixed(1);
   document.getElementById('sub-temp').textContent = `Mín ${Math.min(...temps).toFixed(1)}° / Máx ${Math.max(...temps).toFixed(1)}°`;
-
   document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
   document.getElementById('sub-umid').textContent = `Mín ${Math.min(...umids).toFixed(0)}% / Máx ${Math.max(...umids).toFixed(0)}%`;
-
   document.getElementById('v-dew').textContent = calcDewPoint(latest.T, latest.RH).toFixed(1);
   document.getElementById('v-precip').textContent = totalRain.toFixed(2);
-  document.getElementById('sub-last-time').textContent = `Última leitura: ${latest.timeStr.slice(0, 5)}`;
+  document.getElementById('sub-last-time').textContent = `Última leitura: ${latest.timeStr.slice(0,5)}`;
+  document.getElementById('active-file-label').textContent = label;
 
   updateCharts(hourly);
-
   document.getElementById('dashboard').style.display = 'flex';
-  const now = new Date().toLocaleTimeString('pt-BR');
-  setStatus('online', `Atualizado às ${now} (${sourceLabel})`);
+  setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
 }
 
 function updateCharts(hourly) {
   const labels = hourly.map(h => h.label);
-
   if (chartTU) chartTU.destroy();
   chartTU = new Chart(document.getElementById('chart-tu'), {
     type: 'line',
     data: {
       labels,
       datasets: [
-        {
-          label: 'Temperatura (°C)',
-          data: hourly.map(h => Number(h.tempAvg.toFixed(1))),
-          borderColor: '#ff6b6b',
-          backgroundColor: 'rgba(255,107,107,0.12)',
-          borderWidth: 2,
-          pointRadius: 2.5,
-          tension: 0.35,
-          yAxisID: 'y'
-        },
-        {
-          label: 'Umidade (%)',
-          data: hourly.map(h => Number(h.umidAvg.toFixed(0))),
-          borderColor: '#4dabf7',
-          backgroundColor: 'rgba(77,171,247,0.12)',
-          borderWidth: 2,
-          pointRadius: 2.5,
-          tension: 0.35,
-          yAxisID: 'y2'
-        }
+        { label: 'Temperatura (°C)', data: hourly.map(h => +h.tempAvg.toFixed(1)), borderColor: '#ff6b6b', borderWidth: 2, pointRadius: 2.5, tension: 0.35, yAxisID: 'y' },
+        { label: 'Umidade (%)', data: hourly.map(h => +h.umidAvg.toFixed(0)), borderColor: '#4dabf7', borderWidth: 2, pointRadius: 2.5, tension: 0.35, yAxisID: 'y2' }
       ]
     },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: {
-          labels: { color: '#8b9bb4', boxWidth: 12, font: { family: 'IBM Plex Sans', size: 11 } }
-        }
-      },
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } } },
       scales: {
-        x: {
-          ticks: { color: '#8b9bb4', font: { size: 10 } },
-          grid: { color: 'rgba(255,255,255,0.04)' }
-        },
-        y: {
-          position: 'left',
-          title: { display: true, text: '°C', color: '#ff6b6b' },
-          ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) },
-          grid: { color: 'rgba(255,255,255,0.05)' }
-        },
-        y2: {
-          position: 'right',
-          title: { display: true, text: '%', color: '#4dabf7' },
-          ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) },
-          grid: { drawOnChartArea: false }
-        }
+        x: { ticks: { color: '#8b9bb4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { position: 'left', title: { display: true, text: '°C', color: '#ff6b6b' }, ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y2: { position: 'right', title: { display: true, text: '%', color: '#4dabf7' }, ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) }, grid: { drawOnChartArea: false } }
       }
     }
   });
@@ -697,144 +413,113 @@ function updateCharts(hourly) {
   if (chartP) chartP.destroy();
   chartP = new Chart(document.getElementById('chart-precip'), {
     type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Chuva (mm)',
-        data: hourly.map(h => Number(h.precipSum.toFixed(2))),
-        backgroundColor: 'rgba(51,154,240,0.85)',
-        borderRadius: 6
-      }]
-    },
+    data: { labels, datasets: [{ label: 'Chuva (mm)', data: hourly.map(h => +h.precipSum.toFixed(2)), backgroundColor: 'rgba(51,154,240,0.85)', borderRadius: 6 }] },
     options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
       scales: {
-        x: {
-          ticks: { color: '#8b9bb4', font: { size: 10 } },
-          grid: { color: 'rgba(255,255,255,0.04)' }
-        },
-        y: {
-          beginAtZero: true,
-          title: { display: true, text: 'mm', color: '#4dabf7' },
-          ticks: { color: '#4dabf7' },
-          grid: { color: 'rgba(255,255,255,0.05)' }
-        }
+        x: { ticks: { color: '#8b9bb4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { beginAtZero: true, title: { display: true, text: 'mm', color: '#4dabf7' }, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
       }
     }
   });
 }
 
-async function fetchFromDrive(url) {
-  if (!url) return;
+async function tryFetchAuto(cfg) {
+  const expectedToday = `${cfg.station}_${todayISO(0)}.csv`;
+  const expectedYesterday = `${cfg.station}_${todayISO(-1)}.csv`;
+  const directUrl = normalizeCsvUrl(cfg.csvLink);
+
+  if (!directUrl) {
+    setStatus('offline', 'Aguardando CSV');
+    showError(`Sem alteração no Apps Script (apenas doPost), o navegador não lista a pasta ${cfg.folderId}. Selecione o arquivo mais recente (${expectedToday} ou ${expectedYesterday}) abaixo, ou informe um link direto de CSV.`);
+    document.getElementById('config-panel').style.display = 'flex';
+    return;
+  }
+
+  setStatus('loading', `Verificando ${expectedToday}...`);
   showError('');
-  setStatus('loading', 'Sincronizando dados...');
 
   try {
-    // Adiciona timestamp para evitar cache do navegador/CDN
-    const sep = url.includes('?') ? '&' : '?';
-    const bustUrl = `${url}${sep}_t=${Date.now()}`;
-
-    const res = await fetch(bustUrl, { cache: 'no-store' });
+    const sep = directUrl.includes('?') ? '&' : '?';
+    const res = await fetch(`${directUrl}${sep}_t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = parseCSV(await res.text());
+    if (!data.length) throw new Error('CSV inválido ou vazio.');
 
-    const text = await res.text();
-    const data = parseCSV(text);
-
-    if (!data.length) {
-      throw new Error('CSV vazio ou cabeçalho incompatível (esperado: data, hora, temperatura, umidade, chuva_mm).');
-    }
-
-    render(data, 'Google Drive');
+    const fileDate = data[data.length - 1].dateStr;
+    const tag = fileDate === todayISO(0) ? `${expectedToday} (hoje)` : `${cfg.station}_${fileDate}.csv`;
+    render(data, tag);
     document.getElementById('config-panel').style.display = 'none';
     document.getElementById('timer-pill').style.display = 'flex';
     document.getElementById('btn-refresh').style.display = 'inline-block';
   } catch (err) {
-    setStatus('offline', 'Erro ao sincronizar');
-    showError(
-      'Não foi possível ler o arquivo automaticamente. Verifique se ele está compartilhado como "Qualquer pessoa com o link" (ou use uma URL do Google Apps Script para evitar bloqueio CORS). Detalhe: ' + err.message
-    );
+    setStatus('offline', 'Falha no fetch direto');
+    showError(`Não foi possível ler o CSV automaticamente (${err.message}). Como o Apps Script não tem doGet, use o seletor abaixo para abrir ${expectedToday}.`);
     document.getElementById('config-panel').style.display = 'flex';
   }
 }
 
-function startAutoRefresh(url) {
+function startLoop(cfg) {
   clearInterval(refreshTimer);
   clearInterval(countdownTimer);
-
-  currentSourceUrl = url;
+  currentCfg = cfg;
   secondsLeft = REFRESH_SECONDS;
   document.getElementById('countdown').textContent = `${secondsLeft}s`;
 
-  fetchFromDrive(url);
+  tryFetchAuto(cfg);
 
   countdownTimer = setInterval(() => {
-    secondsLeft--;
-    if (secondsLeft <= 0) secondsLeft = REFRESH_SECONDS;
+    secondsLeft = secondsLeft <= 1 ? REFRESH_SECONDS : secondsLeft - 1;
     document.getElementById('countdown').textContent = `${secondsLeft}s`;
   }, 1000);
 
-  refreshTimer = setInterval(() => {
-    fetchFromDrive(currentSourceUrl);
-  }, REFRESH_SECONDS * 1000);
+  refreshTimer = setInterval(() => tryFetchAuto(currentCfg), REFRESH_SECONDS * 1000);
 }
 
-// Eventos
 document.getElementById('btn-connect').addEventListener('click', () => {
-  const raw = document.getElementById('drive-url-input').value.trim();
-  const normalized = normalizeDriveUrl(raw);
-  if (!normalized) {
-    showError('Cole um link ou ID válido do Google Drive.');
-    return;
-  }
-  localStorage.setItem(STORAGE_KEY, normalized);
-  startAutoRefresh(normalized);
+  const cfg = {
+    station: (document.getElementById('station-input').value.trim() || 'unidade00'),
+    folderId: document.getElementById('folder-input').value.trim(),
+    gasId: document.getElementById('gas-id-input').value.trim(),
+    csvLink: document.getElementById('csv-link-input').value.trim()
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  startLoop(cfg);
 });
 
 document.getElementById('btn-refresh').addEventListener('click', () => {
-  if (currentSourceUrl) {
-    secondsLeft = REFRESH_SECONDS;
-    fetchFromDrive(currentSourceUrl);
-  }
+  if (currentCfg) { secondsLeft = REFRESH_SECONDS; tryFetchAuto(currentCfg); }
 });
 
 document.getElementById('btn-config').addEventListener('click', () => {
-  const panel = document.getElementById('config-panel');
-  panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+  const p = document.getElementById('config-panel');
+  p.style.display = p.style.display === 'none' ? 'flex' : 'none';
 });
 
-document.getElementById('csv-input').addEventListener('change', e => {
-  const files = e.target.files;
+document.getElementById('csv-input').addEventListener('change', async e => {
+  const files = Array.from(e.target.files || []);
   if (!files.length) return;
-
-  Promise.all(Array.from(files).map(f => f.text()))
-    .then(texts => {
-      let allData = [];
-      texts.forEach(t => allData = allData.concat(parseCSV(t)));
-      allData.sort((a, b) => a.ts - b.ts);
-      if (allData.length) {
-        clearInterval(refreshTimer);
-        clearInterval(countdownTimer);
-        document.getElementById('timer-pill').style.display = 'none';
-        document.getElementById('btn-refresh').style.display = 'none';
-        document.getElementById('config-panel').style.display = 'none';
-        showError('');
-        render(allData, 'Arquivo local');
-      } else {
-        showError('Erro: Não foi possível ler dados válidos do arquivo selecionado.');
-      }
-    })
-    .catch(() => showError('Erro ao ler o arquivo local.'));
+  // Sempre ordena pelo nome (YYYY-MM-DD) e pega o mais recente
+  files.sort((a, b) => b.name.localeCompare(a.name));
+  const latestFile = files[0];
+  const data = parseCSV(await latestFile.text());
+  if (!data.length) return showError('CSV inválido.');
+  showError('');
+  document.getElementById('config-panel').style.display = 'none';
+  render(data, `${latestFile.name} (local)`);
 });
 
-// Ao abrir a página, carrega automaticamente o caminho salvo
 window.addEventListener('DOMContentLoaded', () => {
-  const savedUrl = localStorage.getItem(STORAGE_KEY);
-  if (savedUrl) {
-    document.getElementById('drive-url-input').value = savedUrl;
-    startAutoRefresh(savedUrl);
-  }
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  try {
+    const cfg = JSON.parse(raw);
+    document.getElementById('station-input').value = cfg.station || 'unidade00';
+    document.getElementById('folder-input').value = cfg.folderId || '15Okgst-HVG1uGNGhiITM-HI1wM-ilnHL';
+    document.getElementById('gas-id-input').value = cfg.gasId || 'AKfycbyBiLU4bFhpwJvHVx82Aln7-4oxIVS9AnDcrC2CSkgmL5wSkmsqC_axeHkDrIyZdXYHlA';
+    document.getElementById('csv-link-input').value = cfg.csvLink || '';
+    startLoop(cfg);
+  } catch (_) {}
 });
 </script>
 </body>
