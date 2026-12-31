@@ -188,8 +188,36 @@
   .kpi-sub { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
 
   .charts-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-  .card-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .card-header {
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
   .card-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+
+  .toggle-btn {
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .toggle-btn:hover { color: var(--text); background: var(--surface-hover); }
+  .toggle-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
   .chart-wrap { position: relative; height: 290px; width: 100%; padding: 12px; }
 
   footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
@@ -274,11 +302,17 @@
 
     <div class="charts-grid">
       <div class="card">
-        <div class="card-header"><span class="card-title" id="title-tu">Temperatura e Umidade (Média Horária • 24h)</span></div>
+        <div class="card-header">
+          <span class="card-title" id="title-tu">Temperatura e Umidade (Média Horária • 24h)</span>
+          <button class="toggle-btn" id="btn-toggle-minute-tu" aria-pressed="false">+ Minuto</button>
+        </div>
         <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
       </div>
       <div class="card">
-        <div class="card-header"><span class="card-title" id="title-precip">Precipitação Acumulada (Horária • 24h)</span></div>
+        <div class="card-header">
+          <span class="card-title" id="title-precip">Precipitação Acumulada (Horária • 24h)</span>
+          <button class="toggle-btn" id="btn-toggle-precip-mode" aria-pressed="false">Por minuto</button>
+        </div>
         <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
       </div>
     </div>
@@ -295,6 +329,7 @@ const REFRESH_SECONDS = 60;
 const MAX_DIR_DEPTH = 4;
 const BATCH_SIZE = 12;
 const MAX_CHART_POINTS = 1500;
+const MAX_MINUTE_POINTS = 2200;
 
 const RANGE_MS = {
   '24h': 24 * 60 * 60 * 1000,
@@ -318,6 +353,9 @@ let secondsLeft = REFRESH_SECONDS;
 let allData = [];
 let activeRange = '24h';
 let sourceLabel = '';
+
+let showMinuteOverlayTU = false;
+let precipMode = 'hourly'; // 'hourly' | 'minute'
 
 const fileCache = new Map();
 let discoveredHandles = [];
@@ -489,29 +527,60 @@ function processHourly(rows, includeDate) {
   const arr = Array.from(map.values()).sort((a, b) => a.sortKey - b.sortKey);
   return arr.map(h => ({
     label: h.label,
+    sortKey: h.sortKey,
     tempAvg: h.tSum / h.count,
     umidAvg: h.uSum / h.count,
     precipSum: h.pSum
   }));
 }
 
-function downsampleHourly(hourly, maxPoints) {
-  if (hourly.length <= maxPoints) return { items: hourly, step: 1 };
-  const step = Math.ceil(hourly.length / maxPoints);
+function downsampleArray(arr, maxPoints, reducer) {
+  if (arr.length <= maxPoints) return { items: arr, step: 1 };
+  const step = Math.ceil(arr.length / maxPoints);
   const items = [];
-  for (let i = 0; i < hourly.length; i += step) {
-    const chunk = hourly.slice(i, i + step);
-    const tAvg = chunk.reduce((s, x) => s + x.tempAvg, 0) / chunk.length;
-    const uAvg = chunk.reduce((s, x) => s + x.umidAvg, 0) / chunk.length;
-    const pSum = chunk.reduce((s, x) => s + x.precipSum, 0);
-    items.push({
-      label: chunk[0].label,
-      tempAvg: tAvg,
-      umidAvg: uAvg,
-      precipSum: pSum
-    });
+  for (let i = 0; i < arr.length; i += step) {
+    items.push(reducer(arr.slice(i, i + step)));
   }
   return { items, step };
+}
+
+function formatMinuteLabel(ts, includeDate) {
+  const dt = new Date(ts);
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mi = String(dt.getMinutes()).padStart(2, '0');
+  if (!includeDate) return `${hh}:${mi}`;
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm} ${hh}:${mi}`;
+}
+
+function buildMinuteOverlaySeries(data, hourlyRaw, includeDate) {
+  const { items: sampled } = downsampleArray(data, MAX_MINUTE_POINTS, chunk => {
+    const last = chunk[chunk.length - 1];
+    return {
+      ts: last.ts,
+      T: chunk.reduce((s, x) => s + x.T, 0) / chunk.length,
+      RH: chunk.reduce((s, x) => s + x.RH, 0) / chunk.length
+    };
+  });
+
+  // Alinha cada ponto de minuto ao índice da barra/rótulo horário mais próximo para sobreposição no mesmo eixo X
+  const hourKeys = hourlyRaw.map(h => h.sortKey);
+  const tempPts = [];
+  const umidPts = [];
+
+  for (let i = 0; i < sampled.length; i++) {
+    const p = sampled[i];
+    const dt = new Date(p.ts);
+    const hKey = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), dt.getHours()).getTime();
+    let idx = hourKeys.indexOf(hKey);
+    if (idx === -1) idx = 0;
+    const hourFrac = dt.getMinutes() / 60;
+    const xCoord = idx + hourFrac;
+    tempPts.push({ x: xCoord, y: +p.T.toFixed(1), _label: formatMinuteLabel(p.ts, includeDate) });
+    umidPts.push({ x: xCoord, y: +p.RH.toFixed(0), _label: formatMinuteLabel(p.ts, includeDate) });
+  }
+  return { tempPts, umidPts };
 }
 
 function dewPoint(T, RH) {
@@ -526,11 +595,25 @@ function updateRangeButtons() {
   });
 }
 
+function updateToggleButtons() {
+  const btnTU = document.getElementById('btn-toggle-minute-tu');
+  btnTU.classList.toggle('active', showMinuteOverlayTU);
+  btnTU.setAttribute('aria-pressed', String(showMinuteOverlayTU));
+  btnTU.textContent = showMinuteOverlayTU ? '✓ Minuto' : '+ Minuto';
+
+  const btnP = document.getElementById('btn-toggle-precip-mode');
+  const isMinute = precipMode === 'minute';
+  btnP.classList.toggle('active', isMinute);
+  btnP.setAttribute('aria-pressed', String(isMinute));
+  btnP.textContent = isMinute ? 'Por minuto' : 'Horária';
+}
+
 function renderDashboard() {
   if (!allData.length) return;
   const mobile = isMobileDevice();
   const effectiveRange = mobile ? '24h' : activeRange;
   updateRangeButtons();
+  updateToggleButtons();
 
   const slice = filterByRange(allData, effectiveRange);
   const data = slice.length ? slice : allData;
@@ -562,52 +645,163 @@ function renderDashboard() {
   document.getElementById('active-file-label').textContent = sourceLabel;
 
   const hourlyRaw = processHourly(data, includeDate);
-  const { items: hourly, step } = downsampleHourly(hourlyRaw, MAX_CHART_POINTS);
+  const { items: hourly, step } = downsampleArray(hourlyRaw, MAX_CHART_POINTS, chunk => ({
+    label: chunk[0].label,
+    sortKey: chunk[0].sortKey,
+    tempAvg: chunk.reduce((s, x) => s + x.tempAvg, 0) / chunk.length,
+    umidAvg: chunk.reduce((s, x) => s + x.umidAvg, 0) / chunk.length,
+    precipSum: chunk.reduce((s, x) => s + x.precipSum, 0)
+  }));
 
   const rangeText = RANGE_LABELS[effectiveRange] || 'Últimas 24h';
   const aggNote = step > 1 ? ` • bloco ${step}h` : '';
   document.getElementById('range-info').textContent = `Janela: ${rangeText} • ${data.length} leituras${aggNote}`;
+
   document.getElementById('title-tu').textContent = mobile
-    ? 'Temperatura e Umidade (Média Horária)'
-    : `Temperatura e Umidade (Média Horária • ${rangeText})`;
+    ? (showMinuteOverlayTU ? 'Temperatura e Umidade (Média Horária + Minuto)' : 'Temperatura e Umidade (Média Horária)')
+    : (showMinuteOverlayTU
+        ? `Temperatura e Umidade (Horária + Minuto • ${rangeText})`
+        : `Temperatura e Umidade (Média Horária • ${rangeText})`);
+
+  const precipModeText = precipMode === 'minute' ? 'Por Minuto' : 'Horária';
   document.getElementById('title-precip').textContent = mobile
-    ? 'Precipitação Acumulada (Horária)'
-    : `Precipitação Acumulada (Horária • ${rangeText})`;
+    ? `Precipitação (${precipModeText})`
+    : `Precipitação (${precipModeText} • ${rangeText})`;
 
   const labels = hourly.map(h => h.label);
   const pointRadius = hourly.length > 96 ? 0 : 2.2;
 
+  const datasetsTU = [
+    {
+      label: 'Temperatura (°C)',
+      data: hourly.map(h => +h.tempAvg.toFixed(1)),
+      borderColor: '#ff6b6b',
+      borderWidth: 2.2,
+      pointRadius,
+      tension: 0.25,
+      yAxisID: 'y'
+    },
+    {
+      label: 'Umidade (%)',
+      data: hourly.map(h => +h.umidAvg.toFixed(0)),
+      borderColor: '#4dabf7',
+      borderWidth: 2.2,
+      pointRadius,
+      tension: 0.25,
+      yAxisID: 'y2'
+    }
+  ];
+
+  if (showMinuteOverlayTU) {
+    const overlay = buildMinuteOverlaySeries(data, hourlyRaw, includeDate);
+    datasetsTU.push(
+      {
+        type: 'line',
+        label: 'Temp. (min)',
+        data: overlay.tempPts,
+        parsing: false,
+        borderColor: 'rgba(255, 107, 107, 0.42)',
+        borderWidth: 1.1,
+        borderDash: [3, 2],
+        pointRadius: 0,
+        tension: 0.1,
+        yAxisID: 'y'
+      },
+      {
+        type: 'line',
+        label: 'Umid. (min)',
+        data: overlay.umidPts,
+        parsing: false,
+        borderColor: 'rgba(77, 171, 247, 0.38)',
+        borderWidth: 1.1,
+        borderDash: [3, 2],
+        pointRadius: 0,
+        tension: 0.1,
+        yAxisID: 'y2'
+      }
+    );
+  }
+
   if (chartTU) chartTU.destroy();
   chartTU = new Chart(document.getElementById('chart-tu'), {
     type: 'line',
-    data: {
-      labels,
-      datasets: [
-        { label: 'Temperatura (°C)', data: hourly.map(h => +h.tempAvg.toFixed(1)), borderColor: '#ff6b6b', borderWidth: 2, pointRadius, tension: 0.25, yAxisID: 'y' },
-        { label: 'Umidade (%)', data: hourly.map(h => +h.umidAvg.toFixed(0)), borderColor: '#4dabf7', borderWidth: 2, pointRadius, tension: 0.25, yAxisID: 'y2' }
-      ]
-    },
+    data: { labels, datasets: datasetsTU },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } } },
+      interaction: { mode: showMinuteOverlayTU ? 'nearest' : 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            title: items => {
+              const first = items[0];
+              if (first && first.raw && first.raw._label) return first.raw._label;
+              return first ? first.label : '';
+            }
+          }
+        }
+      },
       scales: {
-        x: { ticks: { color: '#8b9bb4', font: { size: 10 }, maxTicksLimit: includeDate ? 12 : 24 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        x: {
+          type: showMinuteOverlayTU ? 'linear' : 'category',
+          min: showMinuteOverlayTU ? 0 : undefined,
+          max: showMinuteOverlayTU ? Math.max(0, labels.length - 1) : undefined,
+          ticks: {
+            color: '#8b9bb4',
+            font: { size: 10 },
+            maxTicksLimit: includeDate ? 12 : 24,
+            callback: v => {
+              if (!showMinuteOverlayTU) return labels[v] ?? v;
+              const idx = Math.round(v);
+              return labels[idx] ?? '';
+            }
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
         y: { position: 'left', ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) }, grid: { color: 'rgba(255,255,255,0.05)' } },
         y2: { position: 'right', ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) }, grid: { drawOnChartArea: false } }
       }
     }
   });
 
+  let precipLabels = labels;
+  let precipData = hourly.map(h => +h.precipSum.toFixed(2));
+  let precipLabel = 'Chuva (mm/h)';
+
+  if (precipMode === 'minute') {
+    const { items: minuteSampled } = downsampleArray(data, MAX_MINUTE_POINTS, chunk => ({
+      ts: chunk[chunk.length - 1].ts,
+      P: chunk.reduce((s, x) => s + x.P, 0)
+    }));
+    precipLabels = minuteSampled.map(d => formatMinuteLabel(d.ts, includeDate));
+    precipData = minuteSampled.map(d => +d.P.toFixed(2));
+    precipLabel = 'Chuva (mm/min)';
+  }
+
   if (chartP) chartP.destroy();
   chartP = new Chart(document.getElementById('chart-precip'), {
     type: 'bar',
-    data: { labels, datasets: [{ label: 'Chuva (mm)', data: hourly.map(h => +h.precipSum.toFixed(2)), backgroundColor: 'rgba(51,154,240,0.85)', borderRadius: 4 }] },
+    data: {
+      labels: precipLabels,
+      datasets: [{
+        label: precipLabel,
+        data: precipData,
+        backgroundColor: 'rgba(51,154,240,0.85)',
+        borderRadius: precipMode === 'minute' ? 1 : 4
+      }]
+    },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { ticks: { color: '#8b9bb4', font: { size: 10 }, maxTicksLimit: includeDate ? 10 : 12 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        x: {
+          ticks: {
+            color: '#8b9bb4',
+            font: { size: 10 },
+            maxTicksLimit: precipMode === 'minute' ? 10 : (includeDate ? 10 : 12)
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
         y: { beginAtZero: true, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
       }
     }
@@ -740,6 +934,16 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
       setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
     }).catch(() => {});
   }
+});
+
+document.getElementById('btn-toggle-minute-tu').addEventListener('click', () => {
+  showMinuteOverlayTU = !showMinuteOverlayTU;
+  renderDashboard();
+});
+
+document.getElementById('btn-toggle-precip-mode').addEventListener('click', () => {
+  precipMode = precipMode === 'hourly' ? 'minute' : 'hourly';
+  renderDashboard();
 });
 
 document.querySelectorAll('.range-btn').forEach(btn => {
