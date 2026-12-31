@@ -4,359 +4,991 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
 <title>SIMUC — Monitoramento Meteorológico</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 <style>
   :root {
-    --bg:#0b0f17; --surface:#131926; --hover:#1a2234; --border:rgba(255,255,255,.08);
-    --text:#f0f4f8; --muted:#8b9bb4; --accent:#38bdf8;
-    --temp:#ff6b6b; --umid:#4dabf7; --dew:#51cf66; --rain:#339af0; --r:16px;
+    --bg: #0b0f17;
+    --surface: #131926;
+    --surface-hover: #1a2234;
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #f0f4f8;
+    --muted: #8b9bb4;
+    --accent: #38bdf8;
+    --temp: #ff6b6b;
+    --umid: #4dabf7;
+    --dew: #51cf66;
+    --rain: #339af0;
+    --radius: 16px;
   }
-  *{margin:0;padding:0;box-sizing:border-box}
-  body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:32px}
-  header{position:sticky;top:0;z-index:9;background:rgba(11,15,23,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);padding:12px 16px}
-  .wrap{max-width:1120px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:10px}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--dew)}
-  .dot.off{background:var(--temp)} .dot.load{background:#fcc419}
-  h1{font-size:16px} .sub{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
-  .actions,.ranges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  button{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer}
-  button:hover{background:var(--hover)}
-  button.primary,button.active{background:var(--accent);color:#0b0f17;border-color:transparent}
-  main{max-width:1120px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
-  .picker{padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
-  .btn-open{background:var(--accent);color:#0b0f17;border:none;padding:14px 22px;font-size:15px;font-weight:700}
-  input[type=file]{display:none}
-  .err{color:#ff9c9c;font-size:13px;display:none}
-  .dash{display:none;flex-direction:column;gap:16px}
-  .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
-  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;border-top:3px solid var(--accent)}
-  .kpi.t{border-color:var(--temp)} .kpi.u{border-color:var(--umid)} .kpi.d{border-color:var(--dew)} .kpi.r{border-color:var(--rain)}
-  .kpi-val{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:700;margin:4px 0}
-  .charts{display:grid;grid-template-columns:1fr;gap:16px}
-  .ch-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted);text-transform:uppercase}
-  .ch-wrap{height:300px;padding:12px}
-  footer{text-align:center;font-size:12px;color:var(--muted)}
-  @media(min-width:900px){.charts{grid-template-columns:1.45fr 1fr}.ch-wrap{height:320px}}
-  @media(max-width:680px){.kpis{grid-template-columns:repeat(2,1fr)}}
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 36px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(11, 15, 23, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+  }
+
+  .header-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; }
+
+  .brand-badge {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--dew); box-shadow: 0 0 10px var(--dew); flex-shrink: 0;
+  }
+  .brand-badge.offline { background: var(--temp); box-shadow: 0 0 10px var(--temp); }
+  .brand-badge.loading { background: #fcc419; box-shadow: 0 0 10px #fcc419; animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  header h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  header .subtitle { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .status-pill {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 999px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .icon-btn {
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 7px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .icon-btn:hover { background: var(--surface-hover); }
+  .icon-btn.primary { background: var(--accent); color: #0b0f17; border-color: transparent; }
+
+  main {
+    max-width: 1120px; margin: 0 auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+
+  .picker-card {
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+  }
+
+  .picker-title { font-size: 16px; font-weight: 700; color: var(--text); }
+  .picker-desc { font-size: 13px; color: var(--muted); max-width: 580px; line-height: 1.5; }
+
+  .btn-open {
+    background: var(--accent); color: #0b0f17; border: none;
+    padding: 14px 24px; border-radius: 12px; font-size: 15px;
+    font-weight: 700; cursor: pointer; display: inline-flex;
+    align-items: center; gap: 8px;
+  }
+  .btn-open:active { transform: scale(0.98); }
+
+  input[type=file] { display: none; }
+
+  .error-banner {
+    background: rgba(255, 107, 107, 0.12);
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    color: #ff9c9c; padding: 10px 14px; border-radius: 10px;
+    font-size: 13px; display: none;
+  }
+
+  .dashboard { display: none; flex-direction: column; gap: 16px; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+  }
+
+  .toolbar-label {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .range-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .range-btn {
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .range-btn:hover { color: var(--text); background: var(--surface-hover); }
+  .range-btn.active { background: var(--accent); color: #0b0f17; border-color: transparent; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    display: flex; flex-direction: column; gap: 6px; position: relative;
+  }
+  .kpi-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .kpi-card.temp::before { background: var(--temp); }
+  .kpi-card.umid::before { background: var(--umid); }
+  .kpi-card.dew::before  { background: var(--dew); }
+  .kpi-card.rain::before { background: var(--rain); }
+
+  .kpi-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+  .kpi-value { font-family: 'IBM Plex Mono', monospace; font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .kpi-unit { font-size: 14px; color: var(--muted); margin-left: 2px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+  .charts-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .card-header {
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; }
+
+  .toggle-btn {
+    background: var(--bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .toggle-btn:hover { color: var(--text); background: var(--surface-hover); }
+  .toggle-btn.active {
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  .chart-wrap { position: relative; height: 290px; width: 100%; padding: 12px; }
+
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  @media (min-width: 900px) {
+    .charts-grid { grid-template-columns: 1.45fr 1fr; }
+    .chart-wrap { height: 320px; }
+  }
+  @media (max-width: 680px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .kpi-value { font-size: 26px; }
+    .chart-wrap { height: 245px; }
+  }
 </style>
 </head>
 <body>
+
 <header>
-  <div class="wrap">
+  <div class="header-inner">
     <div class="brand">
-      <span class="dot off" id="dot"></span>
-      <div><h1>SIMUC</h1><div class="sub" id="src">Nenhum arquivo/pasta</div></div>
+      <span class="brand-badge offline" id="status-dot"></span>
+      <div>
+        <h1>SIMUC</h1>
+        <div class="subtitle" id="active-file-label">Nenhum arquivo/pasta carregado</div>
+      </div>
     </div>
-    <div class="actions">
-      <span class="sub" id="timer" style="display:none">60s</span>
-      <button id="btn-refresh" style="display:none">Atualizar</button>
-      <button class="primary" id="btn-change" style="display:none">Trocar</button>
+
+    <div class="header-actions">
+      <div class="status-pill" id="timer-pill" style="display:none">
+        <span>⟳</span> <span id="countdown">60s</span>
+      </div>
+      <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
+      <button class="icon-btn primary" id="btn-change" style="display:none">📂 Trocar</button>
     </div>
   </div>
 </header>
 
 <main>
-  <div class="card picker" id="picker">
-    <strong id="picker-title">Selecione a pasta com os CSVs</strong>
-    <p class="sub" id="picker-desc">PC: pasta com cache incremental (1 min). Celular: 1 CSV.</p>
-    <button class="btn-open" id="btn-open">Selecionar</button>
+  <div class="card picker-card" id="picker-panel">
+    <div class="picker-title" id="picker-title">Selecione a pasta com os CSVs diários</div>
+    <p class="picker-desc" id="picker-desc">
+      No computador, a pasta com CSVs diários é lida em lotes com cache incremental (só os arquivos alterados são relidos a cada 1 minuto). No celular, selecione 1 arquivo CSV.
+    </p>
+    <button class="btn-open" id="btn-open-main">📁 Selecionar Pasta de CSVs</button>
     <input type="file" id="csv-input" accept="*">
-    <div class="err" id="err"></div>
+    <div class="error-banner" id="error-banner"></div>
   </div>
 
-  <div class="dash" id="dash">
-    <div class="bar" id="range-bar">
-      <span id="range-info">Últimas 24h</span>
-      <div class="ranges">
-        <button class="active" data-r="24h">24h</button>
-        <button data-r="7d">Semana</button>
-        <button data-r="30d">Mês</button>
-        <button data-r="all">Tudo</button>
+  <div class="dashboard" id="dashboard">
+    <div class="toolbar" id="range-toolbar">
+      <div class="toolbar-label" id="range-info">Janela: Últimas 24h</div>
+      <div class="range-group" role="group" aria-label="Período de visualização">
+        <button class="range-btn active" data-range="24h">Últimas 24h</button>
+        <button class="range-btn" data-range="7d">Última semana</button>
+        <button class="range-btn" data-range="30d">Último mês</button>
+        <button class="range-btn" data-range="all">Série completa</button>
       </div>
     </div>
 
-    <div class="kpis">
-      <div class="card kpi t"><div class="sub">TEMPERATURA</div><div class="kpi-val" style="color:var(--temp)" id="v-t">—</div><div class="sub" id="s-t">Mín — / Máx —</div></div>
-      <div class="card kpi u"><div class="sub">UMIDADE</div><div class="kpi-val" style="color:var(--umid)" id="v-u">—</div><div class="sub" id="s-u">Mín — / Máx —</div></div>
-      <div class="card kpi d"><div class="sub">ORVALHO</div><div class="kpi-val" style="color:var(--dew)" id="v-d">—</div><div class="sub">Estimado</div></div>
-      <div class="card kpi r"><div class="sub">CHUVA</div><div class="kpi-val" style="color:var(--rain)" id="v-r">—</div><div class="sub" id="s-r">Última: —</div></div>
+    <div class="kpi-grid">
+      <div class="kpi-card temp">
+        <div class="kpi-label">Temperatura</div>
+        <div class="kpi-value" style="color:var(--temp)"><span id="v-temp">—</span><span class="kpi-unit">°C</span></div>
+        <div class="kpi-sub" id="sub-temp">Mín — / Máx —</div>
+      </div>
+      <div class="kpi-card umid">
+        <div class="kpi-label">Umidade Relativa</div>
+        <div class="kpi-value" style="color:var(--umid)"><span id="v-umid">—</span><span class="kpi-unit">%</span></div>
+        <div class="kpi-sub" id="sub-umid">Mín — / Máx —</div>
+      </div>
+      <div class="kpi-card dew">
+        <div class="kpi-label">Ponto de Orvalho</div>
+        <div class="kpi-value" style="color:var(--dew)"><span id="v-dew">—</span><span class="kpi-unit">°C</span></div>
+        <div class="kpi-sub">Estimado</div>
+      </div>
+      <div class="kpi-card rain">
+        <div class="kpi-label">Chuva Acumulada</div>
+        <div class="kpi-value" style="color:var(--rain)"><span id="v-precip">—</span><span class="kpi-unit">mm</span></div>
+        <div class="kpi-sub" id="sub-last-time">Última leitura: —</div>
+      </div>
     </div>
 
-    <div class="charts">
+    <div class="charts-grid">
       <div class="card">
-        <div class="ch-head">
-          <span id="lbl-tu">Temp. e Umidade (Média Horária)</span>
-          <button id="btn-min-tu">+ Minuto</button>
+        <div class="card-header">
+          <span class="card-title" id="title-tu">Temperatura e Umidade (Média Horária • 24h)</span>
+          <button class="toggle-btn" id="btn-toggle-minute-tu" aria-pressed="false">+ Minuto</button>
         </div>
-        <div class="ch-wrap"><canvas id="c-tu"></canvas></div>
+        <div class="chart-wrap"><canvas id="chart-tu"></canvas></div>
       </div>
       <div class="card">
-        <div class="ch-head">
-          <span id="lbl-p">Chuva Acumulada (Horária)</span>
-          <button id="btn-min-p">+ Minuto</button>
+        <div class="card-header">
+          <span class="card-title" id="title-precip">Precipitação Acumulada (Horária • 24h)</span>
+          <button class="toggle-btn" id="btn-toggle-precip-mode" aria-pressed="false">Por minuto</button>
         </div>
-        <div class="ch-wrap"><canvas id="c-p"></canvas></div>
+        <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
       </div>
     </div>
   </div>
-  <footer>Cleber Assis dos Santos • <span id="sync">Aguardando</span></footer>
+
+  <footer>
+    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando seleção</span>
+  </footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const REFRESH = 60, RANGE_MS = { '24h':864e5, '7d':6048e5, '30d':2592e6, 'all':null };
-const isMobile = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const REFRESH_SECONDS = 60;
+const MAX_DIR_DEPTH = 4;
+const BATCH_SIZE = 12;
+const MAX_CHART_POINTS = 1500;
+const MAX_MINUTE_POINTS = 2200;
 
-let dirHandle = null, singleFile = null, timerId = null, countId = null, secs = REFRESH;
-let allData = [], activeRange = '24h', sourceText = '', minTU = false, minP = false, busy = false;
-let chartTU = null, chartP = null;
-const cache = new Map(); // key -> { sig, rows }
-
-document.getElementById('picker-title').textContent = isMobile() ? 'Selecione o CSV da estação' : 'Selecione a pasta com os CSVs';
-document.getElementById('btn-open').textContent = isMobile() ? '📂 Selecionar CSV' : '📁 Selecionar Pasta';
-document.getElementById('range-bar').style.display = isMobile() ? 'none' : 'flex';
-
-const setStatus = (state, txt) => {
-  document.getElementById('dot').className = 'dot' + (state === 'off' ? ' off' : state === 'load' ? ' load' : '');
-  if (txt) document.getElementById('sync').textContent = txt;
+const RANGE_MS = {
+  '24h': 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000,
+  'all': null
 };
-const showErr = msg => { const el = document.getElementById('err'); el.textContent = msg; el.style.display = msg ? 'block' : 'none'; };
+const RANGE_LABELS = {
+  '24h': 'Últimas 24h',
+  '7d': 'Última semana (7d)',
+  '30d': 'Último mês (30d)',
+  'all': 'Série completa'
+};
+
+let chartTU = null, chartP = null;
+let currentDirHandle = null;
+let currentSingleFile = null;
+let refreshTimer = null, countdownTimer = null;
+let secondsLeft = REFRESH_SECONDS;
+
+let allData = [];
+let activeRange = '24h';
+let sourceLabel = '';
+
+let showMinuteOverlayTU = false;
+let precipMode = 'hourly'; // 'hourly' | 'minute'
+
+const fileCache = new Map();
+let discoveredHandles = [];
+let isSyncing = false;
+
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+}
+
+function applyDeviceMode() {
+  const mobile = isMobileDevice();
+  document.getElementById('picker-title').textContent = mobile
+    ? 'Selecione o CSV da estação'
+    : 'Selecione a pasta com os CSVs diários';
+  document.getElementById('btn-open-main').textContent = mobile
+    ? '📂 Selecionar Arquivo CSV'
+    : '📁 Selecionar Pasta de CSVs';
+  document.getElementById('range-toolbar').style.display = mobile ? 'none' : 'flex';
+  if (mobile) activeRange = '24h';
+}
+applyDeviceMode();
+
+function isCsvFileName(name) {
+  return /\.csv$/i.test(String(name || '').trim());
+}
+
+function setStatus(state, text) {
+  const dot = document.getElementById('status-dot');
+  dot.className = 'brand-badge' + (state === 'offline' ? ' offline' : state === 'loading' ? ' loading' : '');
+  if (text) document.getElementById('last-sync').textContent = text;
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function detectDelimiter(headerLine) {
+  const clean = headerLine.replace(/^\uFEFF/, '');
+  const semi = (clean.match(/;/g) || []).length;
+  const comma = (clean.match(/,/g) || []).length;
+  return semi > comma ? ';' : ',';
+}
+
+function isRepeatedHeader(firstCellLower, secondCellLower) {
+  return firstCellLower === 'data' || (firstCellLower.includes('data') && secondCellLower.includes('hora'));
+}
 
 function parseCSV(text) {
   const lines = text.split(/\r?\n/);
-  const delim = (lines[0] || '').includes(';') ? ';' : ',';
-  let col = null, start = 0;
-  for (let i = 0; i < Math.min(lines.length, 10); i++) {
-    const h = lines[i].replace(/^\uFEFF/, '').toLowerCase().split(delim).map(s => s.trim().replace(/^"|"$/g,''));
-    const d = h.indexOf('data'), t = h.indexOf('hora'), te = h.indexOf('temperatura'), u = h.indexOf('umidade');
-    if (d > -1 && t > -1 && te > -1 && u > -1) { col = { d, t, te, u, r: h.indexOf('chuva_mm') }; start = i + 1; break; }
+  if (lines.length < 2) return [];
+
+  let headerIdx = -1;
+  let delim = ';';
+  let col = { date: -1, time: -1, temp: -1, umid: -1, rain: -1 };
+
+  for (let i = 0; i < Math.min(lines.length, 15); i++) {
+    const raw = lines[i].replace(/^\uFEFF/, '').trim();
+    if (!raw) continue;
+    delim = detectDelimiter(raw);
+    const header = raw.toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
+    const d = header.indexOf('data');
+    const t = header.indexOf('hora');
+    const te = header.indexOf('temperatura');
+    const u = header.indexOf('umidade');
+    if (d !== -1 && t !== -1 && te !== -1 && u !== -1) {
+      headerIdx = i;
+      col = { date: d, time: t, temp: te, umid: u, rain: header.indexOf('chuva_mm') };
+      break;
+    }
   }
-  if (!col) return [];
+  if (headerIdx === -1) return [];
+
   const rows = [];
-  for (let i = start; i < lines.length; i++) {
-    const c = lines[i].split(delim);
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const c = line.split(delim);
     if (c.length < 4) continue;
-    const dr = c[col.d].trim().replace(/^"|"$/g,''), tr = c[col.t].trim().replace(/^"|"$/g,'');
-    if (dr.toLowerCase() === 'data') continue;
-    let dp = dr;
-    if (dp.includes('/')) { const p = dp.split('/'); dp = p[0].length === 4 ? `${p[0]}-${p[1]}-${p[2]}` : `${p[2]}-${p[1]}-${p[0]}`; }
-    const ts = Date.parse(`${dp}T${tr.length === 5 ? tr + ':00' : tr}`);
-    const T = parseFloat(c[col.te].replace(',','.')), RH = parseFloat(c[col.u].replace(',','.'));
-    if (Number.isNaN(ts) || Number.isNaN(T) || Number.isNaN(RH)) continue;
-    const P = col.r > -1 ? (parseFloat((c[col.r] || '0').replace(',','.')) || 0) : 0;
-    rows.push({ ts, T, RH, P, hStr: tr.slice(0,5) });
+
+    const dateRaw = c[col.date].trim().replace(/^"|"$/g, '');
+    const timeRaw = c[col.time].trim().replace(/^"|"$/g, '');
+    if (isRepeatedHeader(dateRaw.toLowerCase(), timeRaw.toLowerCase())) continue;
+
+    let datePart = dateRaw;
+    if (datePart.includes('/')) {
+      const p = datePart.split('/');
+      if (p.length !== 3) continue;
+      datePart = p[0].length === 4 ? `${p[0]}-${p[1].padStart(2,'0')}-${p[2].padStart(2,'0')}`
+                                  : `${p[2]}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`;
+    }
+    const timeNormalized = timeRaw.length === 5 ? `${timeRaw}:00` : timeRaw;
+    const ts = Date.parse(`${datePart}T${timeNormalized}`);
+    if (Number.isNaN(ts)) continue;
+
+    const T = parseFloat(c[col.temp].trim().replace(',', '.'));
+    const RH = parseFloat(c[col.umid].trim().replace(',', '.'));
+    if (Number.isNaN(T) || Number.isNaN(RH)) continue;
+
+    const P = col.rain !== -1 ? (parseFloat((c[col.rain] || '0').trim().replace(',', '.')) || 0) : 0;
+    rows.push({ ts, T, RH, P, timeStr: timeRaw });
   }
   return rows;
 }
 
-function rebuildData() {
+function extractDateFromName(name) {
+  const m = String(name || '').match(/(\d{4})[-_]?(\d{2})[-_]?(\d{2})/);
+  if (!m) return null;
+  const ts = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
+function shouldReadHandleForRange(name, rangeKey, nowTs) {
+  if (rangeKey === 'all') return true;
+  const fileDayTs = extractDateFromName(name);
+  if (fileDayTs === null) return true;
+  const span = RANGE_MS[rangeKey] || RANGE_MS['24h'];
+  const cutoff = nowTs - span - 2 * 24 * 60 * 60 * 1000;
+  return fileDayTs >= cutoff;
+}
+
+function rebuildAllDataFromCache() {
+  const byTs = new Map();
+  for (const entry of fileCache.values()) {
+    const rows = entry.rows;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      byTs.set(r.ts, r);
+    }
+  }
+  allData = Array.from(byTs.values()).sort((a, b) => a.ts - b.ts);
+}
+
+function filterByRange(data, rangeKey) {
+  if (!data.length) return [];
+  const span = RANGE_MS[rangeKey];
+  if (!span) return data;
+  const latestTs = data[data.length - 1].ts;
+  const cutoff = latestTs - span;
+  return data.filter(d => d.ts >= cutoff);
+}
+
+function processHourly(rows, includeDate) {
   const map = new Map();
-  for (const v of cache.values()) for (const r of v.rows) map.set(r.ts, r);
-  allData = Array.from(map.values()).sort((a, b) => a.ts - b.ts);
+  for (let i = 0; i < rows.length; i++) {
+    const d = rows[i];
+    const dt = new Date(d.ts);
+    const yyyy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const hh = String(dt.getHours()).padStart(2, '0');
+    const key = `${yyyy}-${mm}-${dd}-${hh}`;
+    let e = map.get(key);
+    if (!e) {
+      e = {
+        label: includeDate ? `${dd}/${mm} ${hh}h` : `${hh}h`,
+        tSum: 0, uSum: 0, pSum: 0, count: 0,
+        sortKey: new Date(yyyy, dt.getMonth(), dt.getDate(), dt.getHours()).getTime()
+      };
+      map.set(key, e);
+    }
+    e.tSum += d.T;
+    e.uSum += d.RH;
+    e.pSum += d.P;
+    e.count++;
+  }
+  const arr = Array.from(map.values()).sort((a, b) => a.sortKey - b.sortKey);
+  return arr.map(h => ({
+    label: h.label,
+    sortKey: h.sortKey,
+    tempAvg: h.tSum / h.count,
+    umidAvg: h.uSum / h.count,
+    precipSum: h.pSum
+  }));
 }
 
-function fileDayTs(name) {
-  const m = name.match(/(\d{4})[-_]?(\d{2})[-_]?(\d{2})/);
-  return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null;
+function downsampleArray(arr, maxPoints, reducer) {
+  if (arr.length <= maxPoints) return { items: arr, step: 1 };
+  const step = Math.ceil(arr.length / maxPoints);
+  const items = [];
+  for (let i = 0; i < arr.length; i += step) {
+    items.push(reducer(arr.slice(i, i + step)));
+  }
+  return { items, step };
 }
 
-async function collectHandles(handle, depth = 0, prefix = '', out = []) {
-  for await (const [name, entry] of handle.entries()) {
-    const key = prefix ? `${prefix}/${name}` : name;
-    if (entry.kind === 'file' && name.toLowerCase().endsWith('.csv')) out.push({ key, name, entry });
-    else if (entry.kind === 'directory' && depth < 3) await collectHandles(entry, depth + 1, key, out);
+function formatMinuteLabel(ts, includeDate) {
+  const dt = new Date(ts);
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mi = String(dt.getMinutes()).padStart(2, '0');
+  if (!includeDate) return `${hh}:${mi}`;
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm} ${hh}:${mi}`;
+}
+
+function buildMinuteOverlaySeries(data, hourlyRaw, includeDate, step) {
+  const { items: sampled } = downsampleArray(data, MAX_MINUTE_POINTS, chunk => {
+    const last = chunk[chunk.length - 1];
+    return {
+      ts: last.ts,
+      T: chunk.reduce((s, x) => s + x.T, 0) / chunk.length,
+      RH: chunk.reduce((s, x) => s + x.RH, 0) / chunk.length
+    };
+  });
+
+  // Alinha cada ponto de minuto ao índice da barra/rótulo horário mais próximo para sobreposição no mesmo eixo X
+  const hourKeys = hourlyRaw.map(h => h.sortKey);
+  const tempPts = [];
+  const umidPts = [];
+
+  for (let i = 0; i < sampled.length; i++) {
+    const p = sampled[i];
+    const dt = new Date(p.ts);
+    const hKey = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), dt.getHours()).getTime();
+    let idx = hourKeys.indexOf(hKey);
+    if (idx === -1) idx = 0;
+    const hourFrac = dt.getMinutes() / 60;
+    const xCoord = (idx + hourFrac) / step; // mesma escala das médias quando há blocos de várias horas
+    tempPts.push({ x: xCoord, y: +p.T.toFixed(1), _label: formatMinuteLabel(p.ts, includeDate) });
+    umidPts.push({ x: xCoord, y: +p.RH.toFixed(0), _label: formatMinuteLabel(p.ts, includeDate) });
+  }
+  return { tempPts, umidPts };
+}
+
+function dewPoint(T, RH) {
+  const a = 17.625, b = 243.04;
+  const g = Math.log(Math.max(RH, 1) / 100) + (a * T) / (b + T);
+  return (b * g) / (a - g);
+}
+
+function updateRangeButtons() {
+  document.querySelectorAll('.range-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.range === activeRange);
+  });
+}
+
+function updateToggleButtons() {
+  const btnTU = document.getElementById('btn-toggle-minute-tu');
+  btnTU.classList.toggle('active', showMinuteOverlayTU);
+  btnTU.setAttribute('aria-pressed', String(showMinuteOverlayTU));
+  btnTU.textContent = showMinuteOverlayTU ? '✓ Minuto' : '+ Minuto';
+
+  const btnP = document.getElementById('btn-toggle-precip-mode');
+  const isMinute = precipMode === 'minute';
+  btnP.classList.toggle('active', isMinute);
+  btnP.setAttribute('aria-pressed', String(isMinute));
+  btnP.textContent = isMinute ? 'Por minuto' : 'Horária';
+}
+
+function renderDashboard() {
+  if (!allData.length) return;
+  const mobile = isMobileDevice();
+  const effectiveRange = mobile ? '24h' : activeRange;
+  updateRangeButtons();
+  updateToggleButtons();
+
+  const slice = filterByRange(allData, effectiveRange);
+  const data = slice.length ? slice : allData;
+  const latest = data[data.length - 1];
+  const includeDate = effectiveRange !== '24h';
+
+  let minT = Infinity, maxT = -Infinity;
+  let minU = Infinity, maxU = -Infinity;
+  let totalRain = 0;
+  for (let i = 0; i < data.length; i++) {
+    const d = data[i];
+    if (d.T < minT) minT = d.T;
+    if (d.T > maxT) maxT = d.T;
+    if (d.RH < minU) minU = d.RH;
+    if (d.RH > maxU) maxU = d.RH;
+    totalRain += d.P;
+  }
+
+  const latestDt = new Date(latest.ts);
+  const latestDateStr = latestDt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
+  document.getElementById('v-temp').textContent = latest.T.toFixed(1);
+  document.getElementById('sub-temp').textContent = `Mín ${minT.toFixed(1)}° / Máx ${maxT.toFixed(1)}°`;
+  document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
+  document.getElementById('sub-umid').textContent = `Mín ${minU.toFixed(0)}% / Máx ${maxU.toFixed(0)}%`;
+  document.getElementById('v-dew').textContent = dewPoint(latest.T, latest.RH).toFixed(1);
+  document.getElementById('v-precip').textContent = totalRain.toFixed(2);
+  document.getElementById('sub-last-time').textContent = `Última: ${latestDateStr} ${latest.timeStr.slice(0,5)}`;
+  document.getElementById('active-file-label').textContent = sourceLabel;
+
+  const hourlyRaw = processHourly(data, includeDate);
+  const { items: hourly, step } = downsampleArray(hourlyRaw, MAX_CHART_POINTS, chunk => ({
+    label: chunk[0].label,
+    sortKey: chunk[0].sortKey,
+    tempAvg: chunk.reduce((s, x) => s + x.tempAvg, 0) / chunk.length,
+    umidAvg: chunk.reduce((s, x) => s + x.umidAvg, 0) / chunk.length,
+    precipSum: chunk.reduce((s, x) => s + x.precipSum, 0)
+  }));
+
+  const rangeText = RANGE_LABELS[effectiveRange] || 'Últimas 24h';
+  const aggNote = step > 1 ? ` • bloco ${step}h` : '';
+  document.getElementById('range-info').textContent = `Janela: ${rangeText} • ${data.length} leituras${aggNote}`;
+
+  document.getElementById('title-tu').textContent = mobile
+    ? (showMinuteOverlayTU ? 'Temperatura e Umidade (Média Horária + Minuto)' : 'Temperatura e Umidade (Média Horária)')
+    : (showMinuteOverlayTU
+        ? `Temperatura e Umidade (Horária + Minuto • ${rangeText})`
+        : `Temperatura e Umidade (Média Horária • ${rangeText})`);
+
+  const precipModeText = precipMode === 'minute' ? 'Por Minuto' : 'Horária';
+  document.getElementById('title-precip').textContent = mobile
+    ? `Precipitação (${precipModeText})`
+    : `Precipitação (${precipModeText} • ${rangeText})`;
+
+  const labels = hourly.map(h => h.label);
+  const pointRadius = hourly.length > 96 ? 0 : 2.2;
+
+  const datasetsTU = [
+    {
+      label: 'Temperatura (°C)',
+      data: hourly.map(h => +h.tempAvg.toFixed(1)),
+      borderColor: '#ff6b6b',
+      borderWidth: 2.2,
+      pointRadius,
+      tension: 0.25,
+      yAxisID: 'y'
+    },
+    {
+      label: 'Umidade (%)',
+      data: hourly.map(h => +h.umidAvg.toFixed(0)),
+      borderColor: '#4dabf7',
+      borderWidth: 2.2,
+      pointRadius,
+      tension: 0.25,
+      yAxisID: 'y2'
+    }
+  ];
+
+  if (showMinuteOverlayTU) {
+    const overlay = buildMinuteOverlaySeries(data, hourlyRaw, includeDate, step);
+    // No eixo linear, as médias também precisam de coordenada X explícita (senão somem)
+    datasetsTU.forEach(ds => {
+      ds.data = ds.data.map((y, i) => ({ x: i, y, _label: labels[i] }));
+    });
+    datasetsTU.push(
+      {
+        type: 'line',
+        label: 'Temp. (min)',
+        data: overlay.tempPts,
+        parsing: false,
+        borderColor: 'rgba(255, 107, 107, 0.42)',
+        borderWidth: 1.1,
+        borderDash: [3, 2],
+        pointRadius: 0,
+        tension: 0.1,
+        yAxisID: 'y'
+      },
+      {
+        type: 'line',
+        label: 'Umid. (min)',
+        data: overlay.umidPts,
+        parsing: false,
+        borderColor: 'rgba(77, 171, 247, 0.38)',
+        borderWidth: 1.1,
+        borderDash: [3, 2],
+        pointRadius: 0,
+        tension: 0.1,
+        yAxisID: 'y2'
+      }
+    );
+  }
+
+  if (chartTU) chartTU.destroy();
+  chartTU = new Chart(document.getElementById('chart-tu'), {
+    type: 'line',
+    data: { labels, datasets: datasetsTU },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: showMinuteOverlayTU ? 'nearest' : 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            title: items => {
+              const first = items[0];
+              if (first && first.raw && first.raw._label) return first.raw._label;
+              return first ? first.label : '';
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          type: showMinuteOverlayTU ? 'linear' : 'category',
+          min: showMinuteOverlayTU ? 0 : undefined,
+          max: showMinuteOverlayTU ? labels.length : undefined, // inclui os minutos da última hora
+          ticks: {
+            color: '#8b9bb4',
+            font: { size: 10 },
+            maxTicksLimit: includeDate ? 12 : 24,
+            callback: v => {
+              if (!showMinuteOverlayTU) return labels[v] ?? v;
+              const idx = Math.round(v);
+              return labels[idx] ?? '';
+            }
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: { position: 'left', ticks: { color: '#ff6b6b', stepSize: 1, callback: v => v.toFixed(0) }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        y2: { position: 'right', ticks: { color: '#4dabf7', stepSize: 5, callback: v => v.toFixed(0) }, grid: { drawOnChartArea: false } }
+      }
+    }
+  });
+
+  let precipLabels = labels;
+  let precipData = hourly.map(h => +h.precipSum.toFixed(2));
+  let precipLabel = 'Chuva (mm/h)';
+
+  if (precipMode === 'minute') {
+    const { items: minuteSampled } = downsampleArray(data, MAX_MINUTE_POINTS, chunk => ({
+      ts: chunk[chunk.length - 1].ts,
+      P: chunk.reduce((s, x) => s + x.P, 0)
+    }));
+    precipLabels = minuteSampled.map(d => formatMinuteLabel(d.ts, includeDate));
+    precipData = minuteSampled.map(d => +d.P.toFixed(2));
+    precipLabel = 'Chuva (mm/min)';
+  }
+
+  if (chartP) chartP.destroy();
+  chartP = new Chart(document.getElementById('chart-precip'), {
+    type: 'bar',
+    data: {
+      labels: precipLabels,
+      datasets: [{
+        label: precipLabel,
+        data: precipData,
+        backgroundColor: 'rgba(51,154,240,0.85)',
+        borderRadius: precipMode === 'minute' ? 1 : 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          ticks: {
+            color: '#8b9bb4',
+            font: { size: 10 },
+            maxTicksLimit: precipMode === 'minute' ? 10 : (includeDate ? 10 : 12)
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: { beginAtZero: true, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+
+  document.getElementById('picker-panel').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'flex';
+  document.getElementById('btn-change').style.display = 'inline-block';
+}
+
+async function collectCsvHandles(dirHandle, depth = 0, prefix = '', out = []) {
+  for await (const [name, entry] of dirHandle.entries()) {
+    const relName = prefix ? `${prefix}/${name}` : name;
+    if (entry.kind === 'file' && isCsvFileName(name)) {
+      out.push({ key: relName, name, handle: entry });
+    } else if (entry.kind === 'directory' && depth < MAX_DIR_DEPTH) {
+      await collectCsvHandles(entry, depth + 1, relName, out);
+    }
   }
   return out;
 }
 
-async function syncDir(range = activeRange) {
-  if (!dirHandle || busy) return;
-  busy = true;
+const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+
+async function syncDirIncremental(dirHandle, forceRange = activeRange) {
+  if (isSyncing) return;
+  isSyncing = true;
   try {
-    setStatus('load', `Lendo ${dirHandle.name}...`);
-    const items = await collectHandles(dirHandle);
-    if (!items.length) throw new Error('Nenhum .csv encontrado.');
-    const span = RANGE_MS[isMobile() ? '24h' : range];
-    const cutoff = span ? Date.now() - span - 2*864e5 : 0;
-    let unread = 0, unreadHandles = [];
-    for (const it of items) {
-      const d = fileDayTs(it.name);
-      if (span && d !== null && d < cutoff) { unread++; unreadHandles.push(it); continue; }
-      const f = await it.entry.getFile();
-      const sig = `${f.size}:${f.lastModified}`;
-      if (cache.get(it.key)?.sig !== sig) cache.set(it.key, { sig, rows: parseCSV(await f.text()) });
+    setStatus('loading', `Verificando ${dirHandle.name}...`);
+    const items = await collectCsvHandles(dirHandle);
+    discoveredHandles = items;
+    if (!items.length) {
+      throw new Error(`Nenhum arquivo .csv encontrado em "${dirHandle.name}" (nem em subpastas).`);
     }
-    if (range === 'all' && unreadHandles.length) {
-      for (let i = 0; i < unreadHandles.length; i += 15) {
-        await Promise.all(unreadHandles.slice(i, i + 15).map(async it => {
-          const f = await it.entry.getFile();
-          const sig = `${f.size}:${f.lastModified}`;
-          if (cache.get(it.key)?.sig !== sig) cache.set(it.key, { sig, rows: parseCSV(await f.text()) });
-        }));
-      }
-      unread = 0;
+
+    const liveKeys = new Set(items.map(i => i.key));
+    for (const k of Array.from(fileCache.keys())) {
+      if (!liveKeys.has(k)) fileCache.delete(k);
     }
-    rebuildData();
-    sourceText = `${dirHandle.name} (${cache.size}/${items.length} CSVs)`;
-    render();
-    document.getElementById('timer').style.display = 'inline';
+
+    const nowTs = Date.now();
+    const toRead = items.filter(item => shouldReadHandleForRange(item.name, forceRange, nowTs));
+
+    let readCount = 0;
+    for (let i = 0; i < toRead.length; i += BATCH_SIZE) {
+      const batch = toRead.slice(i, i + BATCH_SIZE);
+      setStatus('loading', `Lendo CSVs (${Math.min(i + BATCH_SIZE, toRead.length)}/${toRead.length})...`);
+      await Promise.all(batch.map(async item => {
+        const file = await item.handle.getFile();
+        const sig = `${file.size}:${file.lastModified}`;
+        const cached = fileCache.get(item.key);
+        if (cached && cached.sig === sig) return;
+        const text = await file.text();
+        fileCache.set(item.key, { sig, rows: parseCSV(text) });
+        readCount++;
+      }));
+      if (i + BATCH_SIZE < toRead.length) await yieldFrame();
+    }
+
+    rebuildAllDataFromCache();
+    if (!allData.length) {
+      throw new Error('Os CSVs lidos não contêm leituras válidas (esperado: data, hora, temperatura, umidade).');
+    }
+
+    sourceLabel = `${dirHandle.name} (${fileCache.size}/${items.length} CSVs)`;
+    renderDashboard();
+    document.getElementById('timer-pill').style.display = 'flex';
     document.getElementById('btn-refresh').style.display = 'inline-block';
-    setStatus('load' && 'ok', `Atualizado ${new Date().toLocaleTimeString('pt-BR')}${unread ? ` (${unread} antigos pendentes)` : ''}`);
-  } catch (e) { setStatus('off', e.message); showErr(e.message); }
-  finally { busy = false; }
+    setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (${readCount} relido${readCount === 1 ? '' : 's'})`);
+  } finally {
+    isSyncing = false;
+  }
 }
 
-function dew(T, RH) {
-  const g = Math.log(Math.max(RH,1)/100) + (17.625*T)/(243.04+T);
-  return (243.04*g)/(17.625-g);
-}
+function startDirPolling(dirHandle) {
+  clearInterval(refreshTimer);
+  clearInterval(countdownTimer);
+  currentDirHandle = dirHandle;
+  currentSingleFile = null;
+  fileCache.clear();
+  discoveredHandles = [];
+  secondsLeft = REFRESH_SECONDS;
+  document.getElementById('countdown').textContent = `${secondsLeft}s`;
 
-function render() {
-  if (!allData.length) return;
-  const rKey = isMobile() ? '24h' : activeRange;
-  const span = RANGE_MS[rKey];
-  const slice = span ? allData.filter(d => d.ts >= allData[allData.length-1].ts - span) : allData;
-  const data = slice.length ? slice : allData;
-  const last = data[data.length - 1];
-
-  let minT=1e9, maxT=-1e9, minU=1e9, maxU=-1e9, rain=0;
-  const hMap = new Map();
-  for (const d of data) {
-    if (d.T < minT) minT = d.T; if (d.T > maxT) maxT = d.T;
-    if (d.RH < minU) minU = d.RH; if (d.RH > maxU) maxU = d.RH;
-    rain += d.P;
-    const dt = new Date(d.ts);
-    const k = `${dt.getFullYear()}-${dt.getMonth()+1}-${dt.getDate()}-${dt.getHours()}`;
-    const lbl = rKey === '24h' ? `${String(dt.getHours()).padStart(2,'0')}h`
-      : `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}h`;
-    let e = hMap.get(k);
-    if (!e) { e = { key:k, lbl, t:0, u:0, p:0, n:0, ts: new Date(dt.getFullYear(),dt.getMonth(),dt.getDate(),dt.getHours()).getTime() }; hMap.set(k,e); }
-    e.t += d.T; e.u += d.RH; e.p += d.P; e.n++;
-  }
-  const hourly = Array.from(hMap.values()).sort((a,b)=>a.ts-b.ts);
-  const step = Math.max(1, Math.ceil(hourly.length / 600));
-  const hPlot = hourly.filter((_,i)=>i%step===0);
-  const labels = hPlot.map(h=>h.lbl);
-  const hIndexByKey = new Map(hPlot.map((h,i)=>[h.key,i]));
-
-  document.getElementById('v-t').textContent = last.T.toFixed(1) + '°C';
-  document.getElementById('s-t').textContent = `Mín ${minT.toFixed(1)}° / Máx ${maxT.toFixed(1)}°`;
-  document.getElementById('v-u').textContent = last.RH.toFixed(0) + '%';
-  document.getElementById('s-u').textContent = `Mín ${minU.toFixed(0)}% / Máx ${maxU.toFixed(0)}%`;
-  document.getElementById('v-d').textContent = dew(last.T, last.RH).toFixed(1) + '°C';
-  document.getElementById('v-r').textContent = rain.toFixed(2) + ' mm';
-  document.getElementById('s-r').textContent = `Última: ${last.hStr}`;
-  document.getElementById('src').textContent = sourceText;
-  document.getElementById('range-info').textContent = `Janela: ${rKey} • ${data.length} leituras`;
-
-  // Série por minuto alinhada ao índice horário (mesmo eixo X de categorias)
-  const mStep = Math.max(1, Math.ceil(data.length / 1500));
-  const tMinArr = new Array(hPlot.length).fill(null);
-  const uMinArr = new Array(hPlot.length).fill(null);
-  const pMinArr = new Array(hPlot.length).fill(null);
-  const minTempSeries = [], minUmidSeries = [], minRainSeries = [];
-  for (let i = 0; i < data.length; i += mStep) {
-    const d = data[i], dt = new Date(d.ts);
-    const k = `${dt.getFullYear()}-${dt.getMonth()+1}-${dt.getDate()}-${dt.getHours()}`;
-    const idx = hIndexByKey.get(k);
-    if (idx !== undefined) {
-      minTempSeries.push({ x: idx + dt.getMinutes()/60, y: d.T });
-      minUmidSeries.push({ x: idx + dt.getMinutes()/60, y: d.RH });
-      minRainSeries.push({ x: idx + dt.getMinutes()/60, y: d.P });
-    }
-  }
-
-  document.getElementById('btn-min-tu').classList.toggle('active', minTU);
-  document.getElementById('btn-min-p').classList.toggle('active', minP);
-
-  const tuDS = [
-    { label:'Temp. média (°C)', data:hPlot.map(h=>+(h.t/h.n).toFixed(1)), borderColor:'#ff6b6b', borderWidth:2.2, pointRadius:0, yAxisID:'y' },
-    { label:'Umid. média (%)', data:hPlot.map(h=>+(h.u/h.n).toFixed(0)), borderColor:'#4dabf7', borderWidth:2.2, pointRadius:0, yAxisID:'y2' }
-  ];
-  if (minTU) {
-    tuDS.push(
-      { label:'Temp. (min)', data:minTempSeries, parsing:false, borderColor:'rgba(255,107,107,.45)', borderWidth:1, pointRadius:0, yAxisID:'y' },
-      { label:'Umid. (min)', data:minUmidSeries, parsing:false, borderColor:'rgba(77,171,247,.4)', borderWidth:1, pointRadius:0, yAxisID:'y2' }
-    );
-  }
-  if (chartTU) chartTU.destroy();
-  chartTU = new Chart(document.getElementById('c-tu'), {
-    type:'line', data:{ labels, datasets:tuDS },
-    options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{labels:{color:'#8b9bb4'}}},
-      scales:{
-        x: minTU ? { type:'linear', min:0, max:Math.max(0,labels.length-1), ticks:{color:'#8b9bb4',callback:v=>labels[Math.round(v)]||''} }
-               : { ticks:{color:'#8b9bb4',maxTicksLimit:16} },
-        y:{position:'left',ticks:{color:'#ff6b6b'}}, y2:{position:'right',ticks:{color:'#4dabf7'},grid:{drawOnChartArea:false}}
-      }
-    }
+  syncDirIncremental(dirHandle, activeRange).catch(err => {
+    setStatus('offline', 'Erro ao ler pasta');
+    showError(err.message);
   });
 
-  const pDS = [
-    { type:'bar', label:'Chuva horária (mm)', data:hPlot.map(h=>+h.p.toFixed(2)), backgroundColor: minP ? 'rgba(51,154,240,.35)' : 'rgba(51,154,240,.85)', borderRadius:4 }
-  ];
-  if (minP) {
-    pDS.push({ type:'line', label:'Chuva (min)', data:minRainSeries, parsing:false, borderColor:'#74c0fc', borderWidth:1.4, pointRadius:0 });
-  }
-  if (chartP) chartP.destroy();
-  chartP = new Chart(document.getElementById('c-p'), {
-    type:'bar', data:{ labels, datasets:pDS },
-    options:{ responsive:true, maintainAspectRatio:false, animation:false, plugins:{legend:{display:minP,labels:{color:'#8b9bb4'}}},
-      scales:{
-        x: minP ? { type:'linear', min:-.5, max:Math.max(.5,labels.length-.5), ticks:{color:'#8b9bb4',callback:v=>labels[Math.round(v)]||''} }
-              : { ticks:{color:'#8b9bb4',maxTicksLimit:12} },
-        y:{beginAtZero:true,ticks:{color:'#4dabf7'}}
-      }
-    }
-  });
+  countdownTimer = setInterval(() => {
+    secondsLeft = secondsLeft <= 1 ? REFRESH_SECONDS : secondsLeft - 1;
+    document.getElementById('countdown').textContent = `${secondsLeft}s`;
+  }, 1000);
 
-  document.getElementById('picker').style.display = 'none';
-  document.getElementById('dash').style.display = 'flex';
-  document.getElementById('btn-change').style.display = 'inline-block';
+  refreshTimer = setInterval(() => {
+    if (currentDirHandle) {
+      syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
+    }
+  }, REFRESH_SECONDS * 1000);
 }
 
 async function openPicker() {
-  showErr('');
-  if (!isMobile() && window.showDirectoryPicker) {
+  showError('');
+  if (!isMobileDevice() && window.showDirectoryPicker) {
     try {
-      dirHandle = await window.showDirectoryPicker({ mode:'read' });
-      singleFile = null; cache.clear();
-      clearInterval(timerId); clearInterval(countId); secs = REFRESH;
-      await syncDir(activeRange);
-      countId = setInterval(() => { secs = secs <= 1 ? REFRESH : secs - 1; document.getElementById('timer').textContent = secs + 's'; }, 1000);
-      timerId = setInterval(() => syncDir(activeRange), REFRESH * 1000);
+      const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+      startDirPolling(dirHandle);
       return;
-    } catch (e) { if (e.name === 'AbortError') return; }
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
   }
-  const inp = document.getElementById('csv-input'); inp.value = ''; inp.click();
+  const input = document.getElementById('csv-input');
+  input.value = '';
+  input.click();
 }
 
-document.getElementById('btn-open').onclick = openPicker;
-document.getElementById('btn-change').onclick = openPicker;
-document.getElementById('btn-refresh').onclick = () => {
-  secs = REFRESH;
-  if (dirHandle) syncDir(activeRange);
-  else if (singleFile) singleFile.text().then(t => { cache.set(singleFile.name, { sig:'', rows:parseCSV(t) }); rebuildData(); render(); });
-};
-document.getElementById('btn-min-tu').onclick = () => { minTU = !minTU; render(); };
-document.getElementById('btn-min-p').onclick = () => { minP = !minP; render(); };
-document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
-  activeRange = b.dataset.r;
-  document.querySelectorAll('[data-r]').forEach(x => x.classList.toggle('active', x === b));
-  if (dirHandle) syncDir(activeRange); else render();
+document.getElementById('btn-open-main').addEventListener('click', openPicker);
+document.getElementById('btn-change').addEventListener('click', openPicker);
+
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  if (currentDirHandle) {
+    secondsLeft = REFRESH_SECONDS;
+    syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
+  } else if (currentSingleFile) {
+    currentSingleFile.text().then(text => {
+      fileCache.set(currentSingleFile.name, { sig: '', rows: parseCSV(text) });
+      rebuildAllDataFromCache();
+      renderDashboard();
+      setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
+    }).catch(() => {});
+  }
 });
-document.getElementById('csv-input').onchange = async e => {
-  const f = e.target.files?.[0]; if (!f) return;
-  dirHandle = null; singleFile = f; cache.clear();
-  clearInterval(timerId); clearInterval(countId);
-  cache.set(f.name, { sig:`${f.size}:${f.lastModified}`, rows:parseCSV(await f.text()) });
-  rebuildData(); sourceText = f.name;
-  document.getElementById('timer').style.display = 'none';
-  document.getElementById('btn-refresh').style.display = 'inline-block';
-  render(); setStatus('ok', `Carregado ${new Date().toLocaleTimeString('pt-BR')}`);
-};
+
+document.getElementById('btn-toggle-minute-tu').addEventListener('click', () => {
+  showMinuteOverlayTU = !showMinuteOverlayTU;
+  renderDashboard();
+});
+
+document.getElementById('btn-toggle-precip-mode').addEventListener('click', () => {
+  precipMode = precipMode === 'hourly' ? 'minute' : 'hourly';
+  renderDashboard();
+});
+
+document.querySelectorAll('.range-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (isMobileDevice()) return;
+    activeRange = btn.dataset.range;
+    if (currentDirHandle && (activeRange === 'all' || discoveredHandles.length > fileCache.size)) {
+      syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
+    } else {
+      renderDashboard();
+    }
+  });
+});
+
+document.getElementById('csv-input').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    setStatus('loading', `Lendo ${file.name}...`);
+    const text = await file.text();
+    fileCache.clear();
+    discoveredHandles = [];
+    currentDirHandle = null;
+    currentSingleFile = file;
+    fileCache.set(file.name, { sig: `${file.size}:${file.lastModified}`, rows: parseCSV(text) });
+    rebuildAllDataFromCache();
+    if (!allData.length) {
+      return showError(`Arquivo "${file.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
+    }
+    showError('');
+    clearInterval(refreshTimer);
+    clearInterval(countdownTimer);
+    document.getElementById('timer-pill').style.display = 'none';
+    document.getElementById('btn-refresh').style.display = 'inline-block';
+    sourceLabel = file.name;
+    renderDashboard();
+    setStatus('online', `Carregado às ${new Date().toLocaleTimeString('pt-BR')}`);
+  } catch (err) {
+    showError('Não foi possível ler o arquivo: ' + err.message);
+  }
+});
 </script>
 </body>
 </html>
