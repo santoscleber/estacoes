@@ -109,13 +109,18 @@
   }
 
   .picker-title { font-size: 16px; font-weight: 700; color: var(--text); }
-  .picker-desc { font-size: 13px; color: var(--muted); max-width: 580px; line-height: 1.5; }
+  .picker-desc { font-size: 13px; color: var(--muted); max-width: 600px; line-height: 1.5; }
+
+  .picker-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
   .btn-open {
     background: var(--accent); color: #0b0f17; border: none;
     padding: 14px 24px; border-radius: 12px; font-size: 15px;
     font-weight: 700; cursor: pointer; display: inline-flex;
     align-items: center; gap: 8px;
+  }
+  .btn-open.secondary {
+    background: var(--surface-hover); color: var(--text); border: 1px solid var(--border);
   }
   .btn-open:active { transform: scale(0.98); }
 
@@ -238,10 +243,14 @@
   <div class="card picker-card" id="picker-panel">
     <div class="picker-title">Selecione a pasta com os CSVs diários</div>
     <p class="picker-desc">
-      No computador, a pasta selecionada é relida a cada 1 minuto para consolidar os arquivos diários automaticamente. No celular, escolha a pasta de CSVs.
+      Leitura local (sem download): na atualização de 1 minuto, apenas os CSVs alterados (como o do dia atual) são relidos. Pastas antigas ficam em cache na memória.
     </p>
-    <button class="btn-open" id="btn-open-main">📁 Selecionar Pasta de CSVs</button>
-    <input type="file" id="dir-input" accept=".csv,text/csv" webkitdirectory directory multiple>
+    <div class="picker-actions">
+      <button class="btn-open" id="btn-open-main">📁 Selecionar Pasta de CSVs</button>
+      <button class="btn-open secondary" id="btn-open-files">📄 Selecionar CSVs</button>
+    </div>
+    <input type="file" id="dir-input" webkitdirectory directory multiple>
+    <input type="file" id="files-input" multiple>
     <div class="error-banner" id="error-banner"></div>
   </div>
 
@@ -299,6 +308,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 const REFRESH_SECONDS = 60;
+const MAX_DIR_DEPTH = 4;
 const RANGE_MS = {
   '24h': 24 * 60 * 60 * 1000,
   '7d': 7 * 24 * 60 * 60 * 1000,
@@ -321,9 +331,19 @@ let allData = [];
 let activeRange = '24h';
 let sourceLabel = '';
 
+// Cache incremental em memória: chave = nomeArquivo -> { sig, rows }
+const fileCache = new Map();
+// Handles descobertos na pasta (para carregar arquivos mais antigos sob demanda em "Série completa")
+let discoveredHandles = [];
+let isSyncing = false;
+
 function isMobileDevice() {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
+}
+
+function isCsvFileName(name) {
+  return /\.csv$/i.test(String(name || '').trim());
 }
 
 function setStatus(state, text) {
@@ -380,12 +400,31 @@ function parseCSV(text) {
   return rows;
 }
 
-function mergeAndDeduplicate(rows) {
+function extractDateFromName(name) {
+  const m = String(name || '').match(/(\d{4})[-_]?(\d{2})[-_]?(\d{2})/);
+  if (!m) return null;
+  const ts = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
+function shouldReadHandleForRange(name, rangeKey, nowTs) {
+  if (rangeKey === 'all') return true;
+  const fileDayTs = extractDateFromName(name);
+  if (fileDayTs === null) return true; // se o nome não tem data, lê para garantir
+  const span = RANGE_MS[rangeKey] || RANGE_MS['24h'];
+  // margem de 2 dias para cobrir fuso/sobreposição de arquivos diários
+  const cutoff = nowTs - span - 2 * 24 * 60 * 60 * 1000;
+  return fileDayTs >= cutoff;
+}
+
+function rebuildAllDataFromCache() {
   const byTs = new Map();
-  for (const r of rows) {
-    byTs.set(r.ts, r);
+  for (const entry of fileCache.values()) {
+    for (const r of entry.rows) {
+      byTs.set(r.ts, r);
+    }
   }
-  return Array.from(byTs.values()).sort((a, b) => a.ts - b.ts);
+  allData = Array.from(byTs.values()).sort((a, b) => a.ts - b.ts);
 }
 
 function filterByRange(data, rangeKey) {
@@ -507,46 +546,76 @@ function renderDashboard() {
   document.getElementById('btn-change').style.display = 'inline-block';
 }
 
-async function collectCsvHandles(dirHandle, out = []) {
+async function collectCsvHandles(dirHandle, depth = 0, prefix = '', out = []) {
   for await (const [name, entry] of dirHandle.entries()) {
-    if (entry.kind === 'file' && name.toLowerCase().endsWith('.csv')) {
-      out.push(entry);
+    const relName = prefix ? `${prefix}/${name}` : name;
+    if (entry.kind === 'file' && isCsvFileName(name)) {
+      out.push({ key: relName, name, handle: entry });
+    } else if (entry.kind === 'directory' && depth < MAX_DIR_DEPTH) {
+      await collectCsvHandles(entry, depth + 1, relName, out);
     }
   }
   return out;
 }
 
-async function readFromDirHandle(dirHandle) {
-  setStatus('loading', `Lendo pasta ${dirHandle.name}...`);
-  const handles = await collectCsvHandles(dirHandle);
-  if (!handles.length) throw new Error('Nenhum arquivo .csv encontrado na pasta selecionada.');
+async function syncDirIncremental(dirHandle, forceRange = activeRange) {
+  if (isSyncing) return;
+  isSyncing = true;
+  try {
+    setStatus('loading', `Verificando ${dirHandle.name}...`);
+    const items = await collectCsvHandles(dirHandle);
+    discoveredHandles = items;
+    if (!items.length) {
+      throw new Error(`Nenhum arquivo .csv encontrado em "${dirHandle.name}" (nem em subpastas).`);
+    }
 
-  const parsedAll = [];
-  for (const h of handles) {
-    const file = await h.getFile();
-    const text = await file.text();
-    parsedAll.push(...parseCSV(text));
+    // Remove do cache arquivos que não existem mais na pasta
+    const liveKeys = new Set(items.map(i => i.key));
+    for (const k of Array.from(fileCache.keys())) {
+      if (!liveKeys.has(k)) fileCache.delete(k);
+    }
+
+    const nowTs = Date.now();
+    let readCount = 0;
+
+    for (const item of items) {
+      if (!shouldReadHandleForRange(item.name, forceRange, nowTs)) continue;
+      const file = await item.handle.getFile();
+      const sig = `${file.size}:${file.lastModified}`;
+      const cached = fileCache.get(item.key);
+      if (cached && cached.sig === sig) continue; // já em cache e sem alteração
+
+      const text = await file.text();
+      fileCache.set(item.key, { sig, rows: parseCSV(text) });
+      readCount++;
+    }
+
+    rebuildAllDataFromCache();
+    if (!allData.length) {
+      throw new Error('Os CSVs lidos não contêm leituras válidas (esperado: data, hora, temperatura, umidade).');
+    }
+
+    sourceLabel = `${dirHandle.name} (${fileCache.size}/${items.length} CSVs em cache)`;
+    renderDashboard();
+    document.getElementById('timer-pill').style.display = 'flex';
+    document.getElementById('btn-refresh').style.display = 'inline-block';
+    setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (${readCount} relido${readCount === 1 ? '' : 's'})`);
+  } finally {
+    isSyncing = false;
   }
-
-  allData = mergeAndDeduplicate(parsedAll);
-  if (!allData.length) throw new Error('Os CSVs da pasta não contêm leituras válidas.');
-
-  sourceLabel = `${dirHandle.name} (${handles.length} CSVs)`;
-  renderDashboard();
-  document.getElementById('timer-pill').style.display = 'flex';
-  document.getElementById('btn-refresh').style.display = 'inline-block';
-  setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')} (auto 1 min)`);
 }
 
 function startDirPolling(dirHandle) {
   clearInterval(refreshTimer);
   clearInterval(countdownTimer);
   currentDirHandle = dirHandle;
+  fileCache.clear();
+  discoveredHandles = [];
   secondsLeft = REFRESH_SECONDS;
   document.getElementById('countdown').textContent = `${secondsLeft}s`;
 
-  readFromDirHandle(dirHandle).catch(err => {
-    setStatus('offline', 'Erro ao reler pasta');
+  syncDirIncremental(dirHandle, activeRange).catch(err => {
+    setStatus('offline', 'Erro ao ler pasta');
     showError(err.message);
   });
 
@@ -556,7 +625,9 @@ function startDirPolling(dirHandle) {
   }, 1000);
 
   refreshTimer = setInterval(() => {
-    readFromDirHandle(currentDirHandle).catch(() => {});
+    if (currentDirHandle) {
+      syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
+    }
   }, REFRESH_SECONDS * 1000);
 }
 
@@ -576,37 +647,31 @@ async function openDirectoryPicker() {
   input.click();
 }
 
-document.getElementById('btn-open-main').addEventListener('click', openDirectoryPicker);
-document.getElementById('btn-change').addEventListener('click', openDirectoryPicker);
+function openFilesPicker() {
+  showError('');
+  const input = document.getElementById('files-input');
+  input.value = '';
+  input.click();
+}
 
-document.getElementById('btn-refresh').addEventListener('click', () => {
-  if (currentDirHandle) {
-    secondsLeft = REFRESH_SECONDS;
-    readFromDirHandle(currentDirHandle).catch(() => {});
-  }
-});
+async function loadFileList(fileList, customFolderName) {
+  const allFiles = Array.from(fileList || []);
+  const csvFiles = allFiles.filter(f => isCsvFileName(f.name));
+  const files = csvFiles.length ? csvFiles : allFiles;
+  if (!files.length) return showError('Nenhum arquivo selecionado.');
 
-document.querySelectorAll('.range-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    activeRange = btn.dataset.range;
-    renderDashboard();
-  });
-});
-
-document.getElementById('dir-input').addEventListener('change', async e => {
-  const files = Array.from(e.target.files || []).filter(f => f.name.toLowerCase().endsWith('.csv'));
-  if (!files.length) {
-    return showError('Nenhum arquivo .csv encontrado na pasta selecionada.');
-  }
   try {
-    const parsedAll = [];
+    fileCache.clear();
+    discoveredHandles = [];
     for (const f of files) {
+      const key = f.webkitRelativePath || f.name;
+      const sig = `${f.size}:${f.lastModified}`;
       const text = await f.text();
-      parsedAll.push(...parseCSV(text));
+      fileCache.set(key, { sig, rows: parseCSV(text) });
     }
-    allData = mergeAndDeduplicate(parsedAll);
+    rebuildAllDataFromCache();
     if (!allData.length) {
-      return showError('Os CSVs selecionados não contêm leituras válidas (esperado: data, hora, temperatura, umidade).');
+      return showError('Os arquivos selecionados não contêm CSV válido (esperado: data, hora, temperatura, umidade).');
     }
     showError('');
     clearInterval(refreshTimer);
@@ -615,14 +680,40 @@ document.getElementById('dir-input').addEventListener('change', async e => {
     document.getElementById('timer-pill').style.display = 'none';
     document.getElementById('btn-refresh').style.display = 'none';
 
-    const folderName = files[0].webkitRelativePath ? files[0].webkitRelativePath.split('/')[0] : 'Pasta';
+    const rel = files[0].webkitRelativePath;
+    const folderName = customFolderName || (rel ? rel.split('/')[0] : 'Seleção');
     sourceLabel = `${folderName} (${files.length} CSVs)`;
     renderDashboard();
     setStatus('online', `Carregado às ${new Date().toLocaleTimeString('pt-BR')}`);
   } catch (err) {
-    showError('Não foi possível ler os arquivos da pasta: ' + err.message);
+    showError('Não foi possível ler os arquivos: ' + err.message);
+  }
+}
+
+document.getElementById('btn-open-main').addEventListener('click', openDirectoryPicker);
+document.getElementById('btn-open-files').addEventListener('click', openFilesPicker);
+document.getElementById('btn-change').addEventListener('click', openDirectoryPicker);
+
+document.getElementById('btn-refresh').addEventListener('click', () => {
+  if (currentDirHandle) {
+    secondsLeft = REFRESH_SECONDS;
+    syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
   }
 });
+
+document.querySelectorAll('.range-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeRange = btn.dataset.range;
+    if (currentDirHandle && (activeRange === 'all' || discoveredHandles.length > fileCache.size)) {
+      syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
+    } else {
+      renderDashboard();
+    }
+  });
+});
+
+document.getElementById('dir-input').addEventListener('change', e => loadFileList(e.target.files));
+document.getElementById('files-input').addEventListener('change', e => loadFileList(e.target.files, 'Arquivos'));
 </script>
 </body>
 </html>
