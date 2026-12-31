@@ -109,18 +109,13 @@
   }
 
   .picker-title { font-size: 16px; font-weight: 700; color: var(--text); }
-  .picker-desc { font-size: 13px; color: var(--muted); max-width: 600px; line-height: 1.5; }
-
-  .picker-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .picker-desc { font-size: 13px; color: var(--muted); max-width: 580px; line-height: 1.5; }
 
   .btn-open {
     background: var(--accent); color: #0b0f17; border: none;
     padding: 14px 24px; border-radius: 12px; font-size: 15px;
     font-weight: 700; cursor: pointer; display: inline-flex;
     align-items: center; gap: 8px;
-  }
-  .btn-open.secondary {
-    background: var(--surface-hover); color: var(--text); border: 1px solid var(--border);
   }
   .btn-open:active { transform: scale(0.98); }
 
@@ -171,15 +166,8 @@
     cursor: pointer;
     transition: all 0.15s;
   }
-  .range-btn:hover {
-    color: var(--text);
-    background: var(--surface-hover);
-  }
-  .range-btn.active {
-    background: var(--accent);
-    color: #0b0f17;
-    border-color: transparent;
-  }
+  .range-btn:hover { color: var(--text); background: var(--surface-hover); }
+  .range-btn.active { background: var(--accent); color: #0b0f17; border-color: transparent; }
 
   .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 
@@ -225,7 +213,7 @@
       <span class="brand-badge offline" id="status-dot"></span>
       <div>
         <h1>SIMUC</h1>
-        <div class="subtitle" id="active-file-label">Nenhuma pasta carregada</div>
+        <div class="subtitle" id="active-file-label">Nenhum arquivo/pasta carregado</div>
       </div>
     </div>
 
@@ -234,23 +222,20 @@
         <span>⟳</span> <span id="countdown">60s</span>
       </div>
       <button class="icon-btn" id="btn-refresh" style="display:none">Atualizar</button>
-      <button class="icon-btn primary" id="btn-change" style="display:none">📁 Trocar Pasta</button>
+      <button class="icon-btn primary" id="btn-change" style="display:none">📂 Trocar</button>
     </div>
   </div>
 </header>
 
 <main>
   <div class="card picker-card" id="picker-panel">
-    <div class="picker-title">Selecione a pasta com os CSVs diários</div>
-    <p class="picker-desc">
-      Leitura local (sem download): na atualização de 1 minuto, apenas os CSVs alterados (como o do dia atual) são relidos. Pastas antigas ficam em cache na memória.
+    <div class="picker-title" id="picker-title">Selecione a pasta com os CSVs diários</div>
+    <p class="picker-desc" id="picker-desc">
+      No computador, a pasta com CSVs diários é lida em lotes com cache incremental (só os arquivos alterados são relidos a cada 1 minuto). No celular, selecione 1 arquivo CSV.
     </p>
-    <div class="picker-actions">
-      <button class="btn-open" id="btn-open-main">📁 Selecionar Pasta de CSVs</button>
-      <button class="btn-open secondary" id="btn-open-files">📄 Selecionar CSVs</button>
-    </div>
-    <input type="file" id="dir-input" webkitdirectory directory multiple>
-    <input type="file" id="files-input" multiple>
+    <button class="btn-open" id="btn-open-main">📁 Selecionar Pasta de CSVs</button>
+    <!-- Celular: apenas 1 arquivo, como no original -->
+    <input type="file" id="csv-input" accept="*">
     <div class="error-banner" id="error-banner"></div>
   </div>
 
@@ -301,7 +286,7 @@
   </div>
 
   <footer>
-    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando pasta</span>
+    Desenvolvido por Cleber Assis dos Santos • <span id="last-sync">Aguardando seleção</span>
   </footer>
 </main>
 
@@ -309,6 +294,9 @@
 <script>
 const REFRESH_SECONDS = 60;
 const MAX_DIR_DEPTH = 4;
+const BATCH_SIZE = 12; // arquivos por lote para não travar a UI em 200+ CSVs
+const MAX_CHART_POINTS = 1500; // limite visual para manter gráficos fluidos na série completa
+
 const RANGE_MS = {
   '24h': 24 * 60 * 60 * 1000,
   '7d': 7 * 24 * 60 * 60 * 1000,
@@ -324,6 +312,7 @@ const RANGE_LABELS = {
 
 let chartTU = null, chartP = null;
 let currentDirHandle = null;
+let currentSingleFile = null;
 let refreshTimer = null, countdownTimer = null;
 let secondsLeft = REFRESH_SECONDS;
 
@@ -331,9 +320,7 @@ let allData = [];
 let activeRange = '24h';
 let sourceLabel = '';
 
-// Cache incremental em memória: chave = nomeArquivo -> { sig, rows }
-const fileCache = new Map();
-// Handles descobertos na pasta (para carregar arquivos mais antigos sob demanda em "Série completa")
+const fileCache = new Map(); // key -> { sig, rows }
 let discoveredHandles = [];
 let isSyncing = false;
 
@@ -341,6 +328,17 @@ function isMobileDevice() {
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
 }
+
+function applyPickerTexts() {
+  const mobile = isMobileDevice();
+  document.getElementById('picker-title').textContent = mobile
+    ? 'Selecione o CSV da estação'
+    : 'Selecione a pasta com os CSVs diários';
+  document.getElementById('btn-open-main').textContent = mobile
+    ? '📂 Selecionar Arquivo CSV'
+    : '📁 Selecionar Pasta de CSVs';
+}
+applyPickerTexts();
 
 function isCsvFileName(name) {
   return /\.csv$/i.test(String(name || '').trim());
@@ -365,36 +363,62 @@ function detectDelimiter(headerLine) {
   return semi > comma ? ';' : ',';
 }
 
+function isRepeatedHeader(firstCellLower, secondCellLower) {
+  return firstCellLower === 'data' || (firstCellLower.includes('data') && secondCellLower.includes('hora'));
+}
+
 function parseCSV(text) {
-  const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+  const lines = text.split(/\r?\n/);
   if (lines.length < 2) return [];
-  const delim = detectDelimiter(lines[0]);
-  const header = lines[0].replace(/^\uFEFF/, '').toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
-  const col = {
-    date: header.indexOf('data'),
-    time: header.indexOf('hora'),
-    temp: header.indexOf('temperatura'),
-    umid: header.indexOf('umidade'),
-    rain: header.indexOf('chuva_mm')
-  };
-  if (col.date === -1 || col.time === -1 || col.temp === -1 || col.umid === -1) return [];
+
+  let headerIdx = -1;
+  let delim = ';';
+  let col = { date: -1, time: -1, temp: -1, umid: -1, rain: -1 };
+
+  for (let i = 0; i < Math.min(lines.length, 15); i++) {
+    const raw = lines[i].replace(/^\uFEFF/, '').trim();
+    if (!raw) continue;
+    delim = detectDelimiter(raw);
+    const header = raw.toLowerCase().split(delim).map(h => h.trim().replace(/^"|"$/g, ''));
+    const d = header.indexOf('data');
+    const t = header.indexOf('hora');
+    const te = header.indexOf('temperatura');
+    const u = header.indexOf('umidade');
+    if (d !== -1 && t !== -1 && te !== -1 && u !== -1) {
+      headerIdx = i;
+      col = { date: d, time: t, temp: te, umid: u, rain: header.indexOf('chuva_mm') };
+      break;
+    }
+  }
+  if (headerIdx === -1) return [];
 
   const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const c = lines[i].split(delim).map(v => v.trim().replace(/^"|"$/g, ''));
+  for (let i = headerIdx + 1; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const c = line.split(delim);
     if (c.length < 4) continue;
-    let datePart = c[col.date];
+
+    const dateRaw = c[col.date].trim().replace(/^"|"$/g, '');
+    const timeRaw = c[col.time].trim().replace(/^"|"$/g, '');
+    if (isRepeatedHeader(dateRaw.toLowerCase(), timeRaw.toLowerCase())) continue;
+
+    let datePart = dateRaw;
     if (datePart.includes('/')) {
       const p = datePart.split('/');
-      datePart = p[0].length === 4 ? `${p[0]}-${p[1]}-${p[2]}` : `${p[2]}-${p[1]}-${p[0]}`;
+      if (p.length !== 3) continue;
+      datePart = p[0].length === 4 ? `${p[0]}-${p[1].padStart(2,'0')}-${p[2].padStart(2,'0')}`
+                                  : `${p[2]}-${p[1].padStart(2,'0')}-${p[0].padStart(2,'0')}`;
     }
-    const timeRaw = c[col.time].trim();
     const timeNormalized = timeRaw.length === 5 ? `${timeRaw}:00` : timeRaw;
-    const ts = new Date(`${datePart}T${timeNormalized}`).getTime();
-    const T = parseFloat(c[col.temp].replace(',', '.'));
-    const RH = parseFloat(c[col.umid].replace(',', '.'));
-    const P = col.rain !== -1 ? (parseFloat((c[col.rain] || '0').replace(',', '.')) || 0) : 0;
-    if (isNaN(ts) || isNaN(T) || isNaN(RH)) continue;
+    const ts = Date.parse(`${datePart}T${timeNormalized}`);
+    if (Number.isNaN(ts)) continue;
+
+    const T = parseFloat(c[col.temp].trim().replace(',', '.'));
+    const RH = parseFloat(c[col.umid].trim().replace(',', '.'));
+    if (Number.isNaN(T) || Number.isNaN(RH)) continue;
+
+    const P = col.rain !== -1 ? (parseFloat((c[col.rain] || '0').trim().replace(',', '.')) || 0) : 0;
     rows.push({ ts, T, RH, P, timeStr: timeRaw });
   }
   return rows;
@@ -410,9 +434,8 @@ function extractDateFromName(name) {
 function shouldReadHandleForRange(name, rangeKey, nowTs) {
   if (rangeKey === 'all') return true;
   const fileDayTs = extractDateFromName(name);
-  if (fileDayTs === null) return true; // se o nome não tem data, lê para garantir
+  if (fileDayTs === null) return true;
   const span = RANGE_MS[rangeKey] || RANGE_MS['24h'];
-  // margem de 2 dias para cobrir fuso/sobreposição de arquivos diários
   const cutoff = nowTs - span - 2 * 24 * 60 * 60 * 1000;
   return fileDayTs >= cutoff;
 }
@@ -420,7 +443,9 @@ function shouldReadHandleForRange(name, rangeKey, nowTs) {
 function rebuildAllDataFromCache() {
   const byTs = new Map();
   for (const entry of fileCache.values()) {
-    for (const r of entry.rows) {
+    const rows = entry.rows;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
       byTs.set(r.ts, r);
     }
   }
@@ -438,29 +463,54 @@ function filterByRange(data, rangeKey) {
 
 function processHourly(rows, includeDate) {
   const map = new Map();
-  rows.forEach(d => {
+  for (let i = 0; i < rows.length; i++) {
+    const d = rows[i];
     const dt = new Date(d.ts);
     const yyyy = dt.getFullYear();
     const mm = String(dt.getMonth() + 1).padStart(2, '0');
     const dd = String(dt.getDate()).padStart(2, '0');
     const hh = String(dt.getHours()).padStart(2, '0');
     const key = `${yyyy}-${mm}-${dd}-${hh}`;
-    if (!map.has(key)) {
-      map.set(key, {
+    let e = map.get(key);
+    if (!e) {
+      e = {
         label: includeDate ? `${dd}/${mm} ${hh}h` : `${hh}h`,
         tSum: 0, uSum: 0, pSum: 0, count: 0,
         sortKey: new Date(yyyy, dt.getMonth(), dt.getDate(), dt.getHours()).getTime()
-      });
+      };
+      map.set(key, e);
     }
-    const e = map.get(key);
-    e.tSum += d.T; e.uSum += d.RH; e.pSum += d.P; e.count++;
-  });
-  return Array.from(map.values()).sort((a, b) => a.sortKey - b.sortKey).map(h => ({
+    e.tSum += d.T;
+    e.uSum += d.RH;
+    e.pSum += d.P;
+    e.count++;
+  }
+  const arr = Array.from(map.values()).sort((a, b) => a.sortKey - b.sortKey);
+  return arr.map(h => ({
     label: h.label,
     tempAvg: h.tSum / h.count,
     umidAvg: h.uSum / h.count,
     precipSum: h.pSum
   }));
+}
+
+function downsampleHourly(hourly, maxPoints) {
+  if (hourly.length <= maxPoints) return { items: hourly, step: 1 };
+  const step = Math.ceil(hourly.length / maxPoints);
+  const items = [];
+  for (let i = 0; i < hourly.length; i += step) {
+    const chunk = hourly.slice(i, i + step);
+    const tAvg = chunk.reduce((s, x) => s + x.tempAvg, 0) / chunk.length;
+    const uAvg = chunk.reduce((s, x) => s + x.umidAvg, 0) / chunk.length;
+    const pSum = chunk.reduce((s, x) => s + x.precipSum, 0);
+    items.push({
+      label: chunk[0].label,
+      tempAvg: tAvg,
+      umidAvg: uAvg,
+      precipSum: pSum
+    });
+  }
+  return { items, step };
 }
 
 function dewPoint(T, RH) {
@@ -483,29 +533,43 @@ function renderDashboard() {
   const data = slice.length ? slice : allData;
   const latest = data[data.length - 1];
   const includeDate = activeRange !== '24h';
-  const hourly = processHourly(data, includeDate);
 
-  const temps = data.map(d => d.T);
-  const umids = data.map(d => d.RH);
+  // KPIs em loop único (evita 3 arrays extras em séries grandes)
+  let minT = Infinity, maxT = -Infinity;
+  let minU = Infinity, maxU = -Infinity;
+  let totalRain = 0;
+  for (let i = 0; i < data.length; i++) {
+    const d = data[i];
+    if (d.T < minT) minT = d.T;
+    if (d.T > maxT) maxT = d.T;
+    if (d.RH < minU) minU = d.RH;
+    if (d.RH > maxU) maxU = d.RH;
+    totalRain += d.P;
+  }
+
   const latestDt = new Date(latest.ts);
   const latestDateStr = latestDt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
   document.getElementById('v-temp').textContent = latest.T.toFixed(1);
-  document.getElementById('sub-temp').textContent = `Mín ${Math.min(...temps).toFixed(1)}° / Máx ${Math.max(...temps).toFixed(1)}°`;
+  document.getElementById('sub-temp').textContent = `Mín ${minT.toFixed(1)}° / Máx ${maxT.toFixed(1)}°`;
   document.getElementById('v-umid').textContent = latest.RH.toFixed(0);
-  document.getElementById('sub-umid').textContent = `Mín ${Math.min(...umids).toFixed(0)}% / Máx ${Math.max(...umids).toFixed(0)}%`;
+  document.getElementById('sub-umid').textContent = `Mín ${minU.toFixed(0)}% / Máx ${maxU.toFixed(0)}%`;
   document.getElementById('v-dew').textContent = dewPoint(latest.T, latest.RH).toFixed(1);
-  document.getElementById('v-precip').textContent = data.reduce((s, d) => s + d.P, 0).toFixed(2);
+  document.getElementById('v-precip').textContent = totalRain.toFixed(2);
   document.getElementById('sub-last-time').textContent = `Última: ${latestDateStr} ${latest.timeStr.slice(0,5)}`;
   document.getElementById('active-file-label').textContent = sourceLabel;
 
+  const hourlyRaw = processHourly(data, includeDate);
+  const { items: hourly, step } = downsampleHourly(hourlyRaw, MAX_CHART_POINTS);
+
   const rangeText = RANGE_LABELS[activeRange] || 'Últimas 24h';
-  document.getElementById('range-info').textContent = `Janela: ${rangeText} • ${data.length} leituras`;
+  const aggNote = step > 1 ? ` • bloco ${step}h` : '';
+  document.getElementById('range-info').textContent = `Janela: ${rangeText} • ${data.length} leituras${aggNote}`;
   document.getElementById('title-tu').textContent = `Temperatura e Umidade (Média Horária • ${rangeText})`;
   document.getElementById('title-precip').textContent = `Precipitação Acumulada (Horária • ${rangeText})`;
 
   const labels = hourly.map(h => h.label);
-  const pointRadius = hourly.length > 96 ? 0 : (hourly.length > 48 ? 1.5 : 2.5);
+  const pointRadius = hourly.length > 96 ? 0 : 2.2;
 
   if (chartTU) chartTU.destroy();
   chartTU = new Chart(document.getElementById('chart-tu'), {
@@ -513,12 +577,13 @@ function renderDashboard() {
     data: {
       labels,
       datasets: [
-        { label: 'Temperatura (°C)', data: hourly.map(h => +h.tempAvg.toFixed(1)), borderColor: '#ff6b6b', borderWidth: 2, pointRadius, tension: 0.35, yAxisID: 'y' },
-        { label: 'Umidade (%)', data: hourly.map(h => +h.umidAvg.toFixed(0)), borderColor: '#4dabf7', borderWidth: 2, pointRadius, tension: 0.35, yAxisID: 'y2' }
+        { label: 'Temperatura (°C)', data: hourly.map(h => +h.tempAvg.toFixed(1)), borderColor: '#ff6b6b', borderWidth: 2, pointRadius, tension: 0.25, yAxisID: 'y' },
+        { label: 'Umidade (%)', data: hourly.map(h => +h.umidAvg.toFixed(0)), borderColor: '#4dabf7', borderWidth: 2, pointRadius, tension: 0.25, yAxisID: 'y2' }
       ]
     },
     options: {
-      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false },
       plugins: { legend: { labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } } },
       scales: {
         x: { ticks: { color: '#8b9bb4', font: { size: 10 }, maxTicksLimit: includeDate ? 12 : 24 }, grid: { color: 'rgba(255,255,255,0.04)' } },
@@ -533,7 +598,8 @@ function renderDashboard() {
     type: 'bar',
     data: { labels, datasets: [{ label: 'Chuva (mm)', data: hourly.map(h => +h.precipSum.toFixed(2)), backgroundColor: 'rgba(51,154,240,0.85)', borderRadius: 4 }] },
     options: {
-      responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false } },
       scales: {
         x: { ticks: { color: '#8b9bb4', font: { size: 10 }, maxTicksLimit: includeDate ? 10 : 12 }, grid: { color: 'rgba(255,255,255,0.04)' } },
         y: { beginAtZero: true, ticks: { color: '#4dabf7' }, grid: { color: 'rgba(255,255,255,0.05)' } }
@@ -558,6 +624,8 @@ async function collectCsvHandles(dirHandle, depth = 0, prefix = '', out = []) {
   return out;
 }
 
+const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+
 async function syncDirIncremental(dirHandle, forceRange = activeRange) {
   if (isSyncing) return;
   isSyncing = true;
@@ -569,25 +637,32 @@ async function syncDirIncremental(dirHandle, forceRange = activeRange) {
       throw new Error(`Nenhum arquivo .csv encontrado em "${dirHandle.name}" (nem em subpastas).`);
     }
 
-    // Remove do cache arquivos que não existem mais na pasta
     const liveKeys = new Set(items.map(i => i.key));
     for (const k of Array.from(fileCache.keys())) {
       if (!liveKeys.has(k)) fileCache.delete(k);
     }
 
     const nowTs = Date.now();
-    let readCount = 0;
-
+    const toRead = [];
     for (const item of items) {
       if (!shouldReadHandleForRange(item.name, forceRange, nowTs)) continue;
-      const file = await item.handle.getFile();
-      const sig = `${file.size}:${file.lastModified}`;
-      const cached = fileCache.get(item.key);
-      if (cached && cached.sig === sig) continue; // já em cache e sem alteração
+      toRead.push(item);
+    }
 
-      const text = await file.text();
-      fileCache.set(item.key, { sig, rows: parseCSV(text) });
-      readCount++;
+    let readCount = 0;
+    for (let i = 0; i < toRead.length; i += BATCH_SIZE) {
+      const batch = toRead.slice(i, i + BATCH_SIZE);
+      setStatus('loading', `Lendo CSVs (${Math.min(i + BATCH_SIZE, toRead.length)}/${toRead.length})...`);
+      await Promise.all(batch.map(async item => {
+        const file = await item.handle.getFile();
+        const sig = `${file.size}:${file.lastModified}`;
+        const cached = fileCache.get(item.key);
+        if (cached && cached.sig === sig) return;
+        const text = await file.text();
+        fileCache.set(item.key, { sig, rows: parseCSV(text) });
+        readCount++;
+      }));
+      if (i + BATCH_SIZE < toRead.length) await yieldFrame();
     }
 
     rebuildAllDataFromCache();
@@ -595,7 +670,7 @@ async function syncDirIncremental(dirHandle, forceRange = activeRange) {
       throw new Error('Os CSVs lidos não contêm leituras válidas (esperado: data, hora, temperatura, umidade).');
     }
 
-    sourceLabel = `${dirHandle.name} (${fileCache.size}/${items.length} CSVs em cache)`;
+    sourceLabel = `${dirHandle.name} (${fileCache.size}/${items.length} CSVs)`;
     renderDashboard();
     document.getElementById('timer-pill').style.display = 'flex';
     document.getElementById('btn-refresh').style.display = 'inline-block';
@@ -609,6 +684,7 @@ function startDirPolling(dirHandle) {
   clearInterval(refreshTimer);
   clearInterval(countdownTimer);
   currentDirHandle = dirHandle;
+  currentSingleFile = null;
   fileCache.clear();
   discoveredHandles = [];
   secondsLeft = REFRESH_SECONDS;
@@ -631,7 +707,7 @@ function startDirPolling(dirHandle) {
   }, REFRESH_SECONDS * 1000);
 }
 
-async function openDirectoryPicker() {
+async function openPicker() {
   showError('');
   if (!isMobileDevice() && window.showDirectoryPicker) {
     try {
@@ -642,62 +718,25 @@ async function openDirectoryPicker() {
       if (e.name === 'AbortError') return;
     }
   }
-  const input = document.getElementById('dir-input');
+  const input = document.getElementById('csv-input');
   input.value = '';
   input.click();
 }
 
-function openFilesPicker() {
-  showError('');
-  const input = document.getElementById('files-input');
-  input.value = '';
-  input.click();
-}
-
-async function loadFileList(fileList, customFolderName) {
-  const allFiles = Array.from(fileList || []);
-  const csvFiles = allFiles.filter(f => isCsvFileName(f.name));
-  const files = csvFiles.length ? csvFiles : allFiles;
-  if (!files.length) return showError('Nenhum arquivo selecionado.');
-
-  try {
-    fileCache.clear();
-    discoveredHandles = [];
-    for (const f of files) {
-      const key = f.webkitRelativePath || f.name;
-      const sig = `${f.size}:${f.lastModified}`;
-      const text = await f.text();
-      fileCache.set(key, { sig, rows: parseCSV(text) });
-    }
-    rebuildAllDataFromCache();
-    if (!allData.length) {
-      return showError('Os arquivos selecionados não contêm CSV válido (esperado: data, hora, temperatura, umidade).');
-    }
-    showError('');
-    clearInterval(refreshTimer);
-    clearInterval(countdownTimer);
-    currentDirHandle = null;
-    document.getElementById('timer-pill').style.display = 'none';
-    document.getElementById('btn-refresh').style.display = 'none';
-
-    const rel = files[0].webkitRelativePath;
-    const folderName = customFolderName || (rel ? rel.split('/')[0] : 'Seleção');
-    sourceLabel = `${folderName} (${files.length} CSVs)`;
-    renderDashboard();
-    setStatus('online', `Carregado às ${new Date().toLocaleTimeString('pt-BR')}`);
-  } catch (err) {
-    showError('Não foi possível ler os arquivos: ' + err.message);
-  }
-}
-
-document.getElementById('btn-open-main').addEventListener('click', openDirectoryPicker);
-document.getElementById('btn-open-files').addEventListener('click', openFilesPicker);
-document.getElementById('btn-change').addEventListener('click', openDirectoryPicker);
+document.getElementById('btn-open-main').addEventListener('click', openPicker);
+document.getElementById('btn-change').addEventListener('click', openPicker);
 
 document.getElementById('btn-refresh').addEventListener('click', () => {
   if (currentDirHandle) {
     secondsLeft = REFRESH_SECONDS;
     syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
+  } else if (currentSingleFile) {
+    currentSingleFile.text().then(text => {
+      fileCache.set(currentSingleFile.name, { sig: '', rows: parseCSV(text) });
+      rebuildAllDataFromCache();
+      renderDashboard();
+      setStatus('online', `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`);
+    }).catch(() => {});
   }
 });
 
@@ -712,8 +751,33 @@ document.querySelectorAll('.range-btn').forEach(btn => {
   });
 });
 
-document.getElementById('dir-input').addEventListener('change', e => loadFileList(e.target.files));
-document.getElementById('files-input').addEventListener('change', e => loadFileList(e.target.files, 'Arquivos'));
+document.getElementById('csv-input').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    setStatus('loading', `Lendo ${file.name}...`);
+    const text = await file.text();
+    fileCache.clear();
+    discoveredHandles = [];
+    currentDirHandle = null;
+    currentSingleFile = file;
+    fileCache.set(file.name, { sig: `${file.size}:${file.lastModified}`, rows: parseCSV(text) });
+    rebuildAllDataFromCache();
+    if (!allData.length) {
+      return showError(`Arquivo "${file.name}" não contém CSV válido (esperado: data, hora, temperatura, umidade).`);
+    }
+    showError('');
+    clearInterval(refreshTimer);
+    clearInterval(countdownTimer);
+    document.getElementById('timer-pill').style.display = 'none';
+    document.getElementById('btn-refresh').style.display = 'inline-block';
+    sourceLabel = file.name;
+    renderDashboard();
+    setStatus('online', `Carregado às ${new Date().toLocaleTimeString('pt-BR')}`);
+  } catch (err) {
+    showError('Não foi possível ler o arquivo: ' + err.message);
+  }
+});
 </script>
 </body>
 </html>
