@@ -696,7 +696,12 @@ function renderDashboard() {
     const overlay = buildMinuteOverlaySeries(data, hourlyRaw, includeDate, step);
     // No eixo linear, as médias também precisam de coordenada X explícita (senão somem)
     datasetsTU.forEach(ds => {
-      ds.data = ds.data.map((y, i) => ({ x: i, y, _label: labels[i] }));
+      ds.data = ds.data.map((y, i) => {
+        // Média no centro das leituras da hora (ou bloco), inclusive em horas incompletas
+        const xs = overlay.tempPts.filter(p => Math.floor(p.x) === i).map(p => p.x);
+        const x = xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : i + 0.5;
+        return { x, y, _label: labels[i] };
+      });
     });
     datasetsTU.push(
       {
