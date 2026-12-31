@@ -234,13 +234,12 @@
       No computador, a pasta com CSVs diários é lida em lotes com cache incremental (só os arquivos alterados são relidos a cada 1 minuto). No celular, selecione 1 arquivo CSV.
     </p>
     <button class="btn-open" id="btn-open-main">📁 Selecionar Pasta de CSVs</button>
-    <!-- Celular: apenas 1 arquivo, como no original -->
     <input type="file" id="csv-input" accept="*">
     <div class="error-banner" id="error-banner"></div>
   </div>
 
   <div class="dashboard" id="dashboard">
-    <div class="toolbar">
+    <div class="toolbar" id="range-toolbar">
       <div class="toolbar-label" id="range-info">Janela: Últimas 24h</div>
       <div class="range-group" role="group" aria-label="Período de visualização">
         <button class="range-btn active" data-range="24h">Últimas 24h</button>
@@ -294,8 +293,8 @@
 <script>
 const REFRESH_SECONDS = 60;
 const MAX_DIR_DEPTH = 4;
-const BATCH_SIZE = 12; // arquivos por lote para não travar a UI em 200+ CSVs
-const MAX_CHART_POINTS = 1500; // limite visual para manter gráficos fluidos na série completa
+const BATCH_SIZE = 12;
+const MAX_CHART_POINTS = 1500;
 
 const RANGE_MS = {
   '24h': 24 * 60 * 60 * 1000,
@@ -320,7 +319,7 @@ let allData = [];
 let activeRange = '24h';
 let sourceLabel = '';
 
-const fileCache = new Map(); // key -> { sig, rows }
+const fileCache = new Map();
 let discoveredHandles = [];
 let isSyncing = false;
 
@@ -329,7 +328,7 @@ function isMobileDevice() {
     (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent));
 }
 
-function applyPickerTexts() {
+function applyDeviceMode() {
   const mobile = isMobileDevice();
   document.getElementById('picker-title').textContent = mobile
     ? 'Selecione o CSV da estação'
@@ -337,8 +336,10 @@ function applyPickerTexts() {
   document.getElementById('btn-open-main').textContent = mobile
     ? '📂 Selecionar Arquivo CSV'
     : '📁 Selecionar Pasta de CSVs';
+  document.getElementById('range-toolbar').style.display = mobile ? 'none' : 'flex';
+  if (mobile) activeRange = '24h';
 }
-applyPickerTexts();
+applyDeviceMode();
 
 function isCsvFileName(name) {
   return /\.csv$/i.test(String(name || '').trim());
@@ -527,14 +528,15 @@ function updateRangeButtons() {
 
 function renderDashboard() {
   if (!allData.length) return;
+  const mobile = isMobileDevice();
+  const effectiveRange = mobile ? '24h' : activeRange;
   updateRangeButtons();
 
-  const slice = filterByRange(allData, activeRange);
+  const slice = filterByRange(allData, effectiveRange);
   const data = slice.length ? slice : allData;
   const latest = data[data.length - 1];
-  const includeDate = activeRange !== '24h';
+  const includeDate = effectiveRange !== '24h';
 
-  // KPIs em loop único (evita 3 arrays extras em séries grandes)
   let minT = Infinity, maxT = -Infinity;
   let minU = Infinity, maxU = -Infinity;
   let totalRain = 0;
@@ -562,11 +564,15 @@ function renderDashboard() {
   const hourlyRaw = processHourly(data, includeDate);
   const { items: hourly, step } = downsampleHourly(hourlyRaw, MAX_CHART_POINTS);
 
-  const rangeText = RANGE_LABELS[activeRange] || 'Últimas 24h';
+  const rangeText = RANGE_LABELS[effectiveRange] || 'Últimas 24h';
   const aggNote = step > 1 ? ` • bloco ${step}h` : '';
   document.getElementById('range-info').textContent = `Janela: ${rangeText} • ${data.length} leituras${aggNote}`;
-  document.getElementById('title-tu').textContent = `Temperatura e Umidade (Média Horária • ${rangeText})`;
-  document.getElementById('title-precip').textContent = `Precipitação Acumulada (Horária • ${rangeText})`;
+  document.getElementById('title-tu').textContent = mobile
+    ? 'Temperatura e Umidade (Média Horária)'
+    : `Temperatura e Umidade (Média Horária • ${rangeText})`;
+  document.getElementById('title-precip').textContent = mobile
+    ? 'Precipitação Acumulada (Horária)'
+    : `Precipitação Acumulada (Horária • ${rangeText})`;
 
   const labels = hourly.map(h => h.label);
   const pointRadius = hourly.length > 96 ? 0 : 2.2;
@@ -643,11 +649,7 @@ async function syncDirIncremental(dirHandle, forceRange = activeRange) {
     }
 
     const nowTs = Date.now();
-    const toRead = [];
-    for (const item of items) {
-      if (!shouldReadHandleForRange(item.name, forceRange, nowTs)) continue;
-      toRead.push(item);
-    }
+    const toRead = items.filter(item => shouldReadHandleForRange(item.name, forceRange, nowTs));
 
     let readCount = 0;
     for (let i = 0; i < toRead.length; i += BATCH_SIZE) {
@@ -742,6 +744,7 @@ document.getElementById('btn-refresh').addEventListener('click', () => {
 
 document.querySelectorAll('.range-btn').forEach(btn => {
   btn.addEventListener('click', () => {
+    if (isMobileDevice()) return;
     activeRange = btn.dataset.range;
     if (currentDirHandle && (activeRange === 'all' || discoveredHandles.length > fileCache.size)) {
       syncDirIncremental(currentDirHandle, activeRange).catch(() => {});
