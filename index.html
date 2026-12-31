@@ -311,7 +311,7 @@
       <div class="card">
         <div class="card-header">
           <span class="card-title" id="title-precip">Precipitação Acumulada (Horária • 24h)</span>
-          <button class="toggle-btn" id="btn-toggle-precip-mode" aria-pressed="false">Por minuto</button>
+          <button class="toggle-btn" id="btn-toggle-minute-precip" aria-pressed="false">+ Minuto</button>
         </div>
         <div class="chart-wrap"><canvas id="chart-precip"></canvas></div>
       </div>
@@ -355,7 +355,7 @@ let activeRange = '24h';
 let sourceLabel = '';
 
 let showMinuteOverlayTU = false;
-let precipMode = 'hourly'; // 'hourly' | 'minute'
+let showMinuteOverlayPrecip = false;
 
 const fileCache = new Map();
 let discoveredHandles = [];
@@ -560,14 +560,15 @@ function buildMinuteOverlaySeries(data, hourlyRaw, includeDate) {
     return {
       ts: last.ts,
       T: chunk.reduce((s, x) => s + x.T, 0) / chunk.length,
-      RH: chunk.reduce((s, x) => s + x.RH, 0) / chunk.length
+      RH: chunk.reduce((s, x) => s + x.RH, 0) / chunk.length,
+      P: chunk.reduce((s, x) => s + x.P, 0)
     };
   });
 
-  // Alinha cada ponto de minuto ao índice da barra/rótulo horário mais próximo para sobreposição no mesmo eixo X
   const hourKeys = hourlyRaw.map(h => h.sortKey);
   const tempPts = [];
   const umidPts = [];
+  const precipPts = [];
 
   for (let i = 0; i < sampled.length; i++) {
     const p = sampled[i];
@@ -575,12 +576,13 @@ function buildMinuteOverlaySeries(data, hourlyRaw, includeDate) {
     const hKey = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), dt.getHours()).getTime();
     let idx = hourKeys.indexOf(hKey);
     if (idx === -1) idx = 0;
-    const hourFrac = dt.getMinutes() / 60;
-    const xCoord = idx + hourFrac;
-    tempPts.push({ x: xCoord, y: +p.T.toFixed(1), _label: formatMinuteLabel(p.ts, includeDate) });
-    umidPts.push({ x: xCoord, y: +p.RH.toFixed(0), _label: formatMinuteLabel(p.ts, includeDate) });
+    const xCoord = idx + dt.getMinutes() / 60;
+    const label = formatMinuteLabel(p.ts, includeDate);
+    tempPts.push({ x: xCoord, y: +p.T.toFixed(1), _label: label });
+    umidPts.push({ x: xCoord, y: +p.RH.toFixed(0), _label: label });
+    precipPts.push({ x: xCoord, y: +p.P.toFixed(2), _label: label });
   }
-  return { tempPts, umidPts };
+  return { tempPts, umidPts, precipPts };
 }
 
 function dewPoint(T, RH) {
@@ -601,11 +603,10 @@ function updateToggleButtons() {
   btnTU.setAttribute('aria-pressed', String(showMinuteOverlayTU));
   btnTU.textContent = showMinuteOverlayTU ? '✓ Minuto' : '+ Minuto';
 
-  const btnP = document.getElementById('btn-toggle-precip-mode');
-  const isMinute = precipMode === 'minute';
-  btnP.classList.toggle('active', isMinute);
-  btnP.setAttribute('aria-pressed', String(isMinute));
-  btnP.textContent = isMinute ? 'Por minuto' : 'Horária';
+  const btnP = document.getElementById('btn-toggle-minute-precip');
+  btnP.classList.toggle('active', showMinuteOverlayPrecip);
+  btnP.setAttribute('aria-pressed', String(showMinuteOverlayPrecip));
+  btnP.textContent = showMinuteOverlayPrecip ? '✓ Minuto' : '+ Minuto';
 }
 
 function renderDashboard() {
@@ -663,13 +664,17 @@ function renderDashboard() {
         ? `Temperatura e Umidade (Horária + Minuto • ${rangeText})`
         : `Temperatura e Umidade (Média Horária • ${rangeText})`);
 
-  const precipModeText = precipMode === 'minute' ? 'Por Minuto' : 'Horária';
   document.getElementById('title-precip').textContent = mobile
-    ? `Precipitação (${precipModeText})`
-    : `Precipitação (${precipModeText} • ${rangeText})`;
+    ? (showMinuteOverlayPrecip ? 'Precipitação Acumulada (Horária + Minuto)' : 'Precipitação Acumulada (Horária)')
+    : (showMinuteOverlayPrecip
+        ? `Precipitação Acumulada (Horária + Minuto • ${rangeText})`
+        : `Precipitação Acumulada (Horária • ${rangeText})`);
 
   const labels = hourly.map(h => h.label);
   const pointRadius = hourly.length > 96 ? 0 : 2.2;
+  const overlay = (showMinuteOverlayTU || showMinuteOverlayPrecip)
+    ? buildMinuteOverlaySeries(data, hourlyRaw, includeDate)
+    : null;
 
   const datasetsTU = [
     {
@@ -692,8 +697,7 @@ function renderDashboard() {
     }
   ];
 
-  if (showMinuteOverlayTU) {
-    const overlay = buildMinuteOverlaySeries(data, hourlyRaw, includeDate);
+  if (showMinuteOverlayTU && overlay) {
     datasetsTU.push(
       {
         type: 'line',
@@ -764,41 +768,69 @@ function renderDashboard() {
     }
   });
 
-  let precipLabels = labels;
-  let precipData = hourly.map(h => +h.precipSum.toFixed(2));
-  let precipLabel = 'Chuva (mm/h)';
+  const datasetsPrecip = [
+    {
+      type: 'bar',
+      label: 'Chuva acumulada (mm/h)',
+      data: hourly.map((h, idx) => showMinuteOverlayPrecip ? { x: idx, y: +h.precipSum.toFixed(2), _label: h.label } : +h.precipSum.toFixed(2)),
+      parsing: !showMinuteOverlayPrecip,
+      backgroundColor: showMinuteOverlayPrecip ? 'rgba(51, 154, 240, 0.35)' : 'rgba(51, 154, 240, 0.85)',
+      borderColor: 'rgba(51, 154, 240, 0.85)',
+      borderWidth: showMinuteOverlayPrecip ? 1 : 0,
+      borderRadius: 4,
+      barPercentage: showMinuteOverlayPrecip ? 0.92 : 0.85,
+      categoryPercentage: showMinuteOverlayPrecip ? 0.95 : 0.9
+    }
+  ];
 
-  if (precipMode === 'minute') {
-    const { items: minuteSampled } = downsampleArray(data, MAX_MINUTE_POINTS, chunk => ({
-      ts: chunk[chunk.length - 1].ts,
-      P: chunk.reduce((s, x) => s + x.P, 0)
-    }));
-    precipLabels = minuteSampled.map(d => formatMinuteLabel(d.ts, includeDate));
-    precipData = minuteSampled.map(d => +d.P.toFixed(2));
-    precipLabel = 'Chuva (mm/min)';
+  if (showMinuteOverlayPrecip && overlay) {
+    datasetsPrecip.push({
+      type: 'line',
+      label: 'Chuva (min)',
+      data: overlay.precipPts,
+      parsing: false,
+      borderColor: '#74c0fc',
+      backgroundColor: 'rgba(116, 192, 252, 0.2)',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      tension: 0.1,
+      fill: false
+    });
   }
 
   if (chartP) chartP.destroy();
   chartP = new Chart(document.getElementById('chart-precip'), {
     type: 'bar',
-    data: {
-      labels: precipLabels,
-      datasets: [{
-        label: precipLabel,
-        data: precipData,
-        backgroundColor: 'rgba(51,154,240,0.85)',
-        borderRadius: precipMode === 'minute' ? 1 : 4
-      }]
-    },
+    data: { labels, datasets: datasetsPrecip },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
-      plugins: { legend: { display: false } },
+      interaction: { mode: showMinuteOverlayPrecip ? 'nearest' : 'index', intersect: false },
+      plugins: {
+        legend: { display: showMinuteOverlayPrecip, labels: { color: '#8b9bb4', boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            title: items => {
+              const first = items[0];
+              if (first && first.raw && first.raw._label) return first.raw._label;
+              return first ? first.label : '';
+            }
+          }
+        }
+      },
       scales: {
         x: {
+          type: showMinuteOverlayPrecip ? 'linear' : 'category',
+          min: showMinuteOverlayPrecip ? -0.5 : undefined,
+          max: showMinuteOverlayPrecip ? Math.max(0.5, labels.length - 0.5) : undefined,
           ticks: {
             color: '#8b9bb4',
             font: { size: 10 },
-            maxTicksLimit: precipMode === 'minute' ? 10 : (includeDate ? 10 : 12)
+            maxTicksLimit: includeDate ? 10 : 12,
+            callback: v => {
+              if (!showMinuteOverlayPrecip) return labels[v] ?? v;
+              const idx = Math.round(v);
+              return labels[idx] ?? '';
+            }
           },
           grid: { color: 'rgba(255,255,255,0.04)' }
         },
@@ -941,8 +973,8 @@ document.getElementById('btn-toggle-minute-tu').addEventListener('click', () => 
   renderDashboard();
 });
 
-document.getElementById('btn-toggle-precip-mode').addEventListener('click', () => {
-  precipMode = precipMode === 'hourly' ? 'minute' : 'hourly';
+document.getElementById('btn-toggle-minute-precip').addEventListener('click', () => {
+  showMinuteOverlayPrecip = !showMinuteOverlayPrecip;
   renderDashboard();
 });
 
